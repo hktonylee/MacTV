@@ -317,3 +317,9 @@
 "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels." = "左右切歌，上下切換 App，確認鍵播放或暫停，返回鍵取消。";
 
 "Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels." = "左右傳送方向鍵，由前景播放器切歌或調整進度；上下切換 App，確認鍵播放或暫停，返回鍵取消。";
+"Audio Output When TV Is On" = "電視開啟時的音訊輸出";
+"Audio Output Otherwise" = "其他情況的音訊輸出";
+"Keep Current Output" = "保留目前的輸出";
+"Unavailable Output" = "輸出裝置無法使用";
+"Selected audio output is unavailable" = "選取的音訊輸出裝置無法使用";
+"Could not switch audio output" = "無法切換音訊輸出";

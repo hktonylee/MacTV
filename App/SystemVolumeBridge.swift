@@ -3,6 +3,64 @@ import ApplicationServices
 import CoreAudio
 import SwiftUI
 
+struct SystemAudioOutput: Identifiable, Equatable {
+    let id: String
+    let name: String
+    private let device: AudioDeviceID
+    private static let system = AudioObjectID(kAudioObjectSystemObject)
+
+    private static func property(_ selector: AudioObjectPropertySelector,
+                                 scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private static func stringProperty(_ selector: AudioObjectPropertySelector, of device: AudioDeviceID) -> String? {
+        var address = property(selector)
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout.size(ofValue: value))
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value?.takeRetainedValue() as String?
+    }
+
+    static func available() -> [Self] {
+        var address = property(kAudioHardwarePropertyDevices)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return [] }
+        let deviceSize = MemoryLayout<AudioDeviceID>.stride
+        guard Int(size) >= deviceSize else { return [] }
+        var devices = [AudioDeviceID](repeating: 0, count: Int(size) / deviceSize)
+        let result = devices.withUnsafeMutableBufferPointer {
+            AudioObjectGetPropertyData(system, &address, 0, nil, &size, $0.baseAddress!)
+        }
+        guard result == noErr else { return [] }
+        return devices.prefix(Int(size) / deviceSize).compactMap { device in
+            var address = property(kAudioDevicePropertyDeviceCanBeDefaultDevice, scope: kAudioDevicePropertyScopeOutput)
+            var eligible: UInt32 = 0
+            var size = UInt32(MemoryLayout.size(ofValue: eligible))
+            guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &eligible) == noErr, eligible != 0,
+                  let id = stringProperty(kAudioDevicePropertyDeviceUID, of: device), !id.isEmpty,
+                  let name = stringProperty(kAudioObjectPropertyName, of: device) else { return nil }
+            return Self(id: id, name: name, device: device)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func currentDevice() -> AudioDeviceID? {
+        var address = property(kAudioHardwarePropertyDefaultOutputDevice)
+        var device = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout.size(ofValue: device))
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &device) == noErr,
+              device != kAudioObjectUnknown else { return nil }
+        return device
+    }
+
+    func useAsDefault() -> Bool {
+        if Self.currentDevice() == device { return true }
+        var address = Self.property(kAudioHardwarePropertyDefaultOutputDevice)
+        var device = device
+        return AudioObjectSetPropertyData(Self.system, &address, 0, nil, UInt32(MemoryLayout.size(ofValue: device)), &device) == noErr
+    }
+}
+
 @MainActor final class SystemVolumeBridge:ObservableObject {
     @Published var enabled:Bool { didSet { UserDefaults.standard.set(enabled,forKey:"systemVolumeKeys"); update() } }
     @Published var status=L("Checking volume key permissions…")
@@ -26,11 +84,10 @@ import SwiftUI
         }
     }
     private func isHDMIOutput() -> Bool {
-        var property=AudioObjectPropertyAddress(mSelector:kAudioHardwarePropertyDefaultOutputDevice,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain)
-        var device=AudioDeviceID(0),size=UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject),&property,0,nil,&size,&device) == noErr else { return false }
-        property.mSelector=kAudioDevicePropertyTransportType
-        var transport:UInt32=0;size=4
+        guard let device = SystemAudioOutput.currentDevice() else { return false }
+        var property=AudioObjectPropertyAddress(mSelector:kAudioDevicePropertyTransportType,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain)
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout.size(ofValue: transport))
         guard AudioObjectGetPropertyData(device,&property,0,nil,&size,&transport) == noErr else { return false }
         return transport == kAudioDeviceTransportTypeHDMI || transport == kAudioDeviceTransportTypeDisplayPort
     }

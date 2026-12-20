@@ -101,6 +101,26 @@ final class RemoteRoutingTests:XCTestCase {
     }
 }
 
+final class TVPowerResponseTests: XCTestCase {
+    func testTVOnReportCanSelectOnOutputEvenWithoutTransmitAcknowledgment() {
+        let response = CECResponse(message: "", raw: [0x04, 0x90, 0])
+        XCTAssertTrue(response.tvIsOn)
+    }
+
+    func testStandbyTransitionsAndInvalidPowerCodeUseFallback() {
+        for state: UInt8 in [1, 2, 3, 255] {
+            XCTAssertFalse(CECResponse(message: "", raw: [0x04, 0x90, state]).tvIsOn)
+        }
+    }
+
+    func testMissingShortUnrelatedAndNonTVRepliesUseFallback() {
+        let replies: [[UInt8]?] = [nil, [], [0x04, 0x90], [0x04, 0x90, 0, 0], [0x04, 0x7a, 0], [0x54, 0x90, 0]]
+        for reply in replies {
+            XCTAssertFalse(CECResponse(message: "Power: Powered On", raw: reply).tvIsOn)
+        }
+    }
+}
+
 final class EDIDRoutingTests:XCTestCase {
     func testRejectsMalformedPhysicalPaths() {
         for address:UInt16 in [0,0xffff,0x1020,0x0100] { XCTAssertFalse(EDIDAddress.valid(address)) }

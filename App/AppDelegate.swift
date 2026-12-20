@@ -44,12 +44,12 @@ import SwiftUI
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.model.refresh() }
         }
-        // Compare the registry only; do not keep issuing CEC queries while idle.
+        // Power queries run only when an audio output is configured.
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.model.busy else { return }
-                if case .success(let response) = await self.model.call(["connections"]),
-                   (response.connections ?? []).map(\.id) != self.model.connections.map(\.id) { self.model.refresh() }
+                guard let self else { return }
+                if self.settingsWindow?.isVisible == true { self.model.refreshAudioOutputs() }
+                self.model.pollHardware()
             }
         }
         #if LAYOUT_TEST
@@ -96,6 +96,7 @@ import SwiftUI
     }
     @objc func showSettings() {
         popover.performClose(nil)
+        model.refreshAudioOutputs()
         if settingsWindow == nil {
             let controller = NSHostingController(rootView: SettingsView(model: model, volumeKeys: volumeKeys, tvRemote: tvRemote))
             let window = NSWindow(contentViewController: controller)

@@ -28,6 +28,15 @@ struct TestRecord: Codable, Identifiable {
     var ready:Bool { !scanning && connection != 0 && devices.contains { $0.address == target } }
     @Published var volume:Int?
     @Published var muted:Bool?
+    @Published var tvOnOutput = UserDefaults.standard.string(forKey: "tvOnOutput") ?? "" {
+        didSet { UserDefaults.standard.set(tvOnOutput, forKey: "tvOnOutput"); pollAudioIfConfigured() }
+    }
+    @Published var fallbackOutput = UserDefaults.standard.string(forKey: "tvFallbackOutput") ?? "" {
+        didSet { UserDefaults.standard.set(fallbackOutput, forKey: "tvFallbackOutput"); pollAudioIfConfigured() }
+    }
+    @Published private(set) var audioOutputs: [SystemAudioOutput] = []
+    @Published private(set) var audioOutputStatus = ""
+    private var hardwarePoll: Task<Void, Never>?
     private var pending:[(String,UInt8,String?)]=[]
     private let storage=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MacCEC")
     init() {
@@ -57,12 +66,54 @@ struct TestRecord: Codable, Identifiable {
         do { return .success(try JSONDecoder().decode(CECResponse.self,from:Data(result.output.utf8))) }
         catch { return .failure(CECError.failure(L("The control component returned unreadable data"))) }
     }
+    func refreshAudioOutputs() {
+        let outputs = SystemAudioOutput.available()
+        if audioOutputs != outputs { audioOutputs = outputs }
+    }
+    private var routesAudio: Bool { !tvOnOutput.isEmpty || !fallbackOutput.isEmpty }
+    private func setAudioOutputStatus(_ value: String) {
+        if audioOutputStatus != value { audioOutputStatus = value }
+    }
+    private func pollAudioIfConfigured() {
+        if routesAudio { pollHardware(checkConnections: false) }
+        else { setAudioOutputStatus("") }
+    }
+    func pollHardware(checkConnections: Bool = true) {
+        guard !busy, hardwarePoll == nil else { return }
+        hardwarePoll = Task {
+            defer { hardwarePoll = nil; drain() }
+            if checkConnections {
+                let result = await call(["connections"])
+                guard !busy else { return }
+                if case .success(let response) = result,
+                   (response.connections ?? []).map(\.id) != connections.map(\.id) {
+                    refresh()
+                    return
+                }
+            }
+            guard routesAudio else { return }
+            var tvIsOn = false
+            if connection != 0,
+               case .success(let response) = await call(["powerStatus", String(connection), "0"], timeout: 7) {
+                tvIsOn = response.tvIsOn
+            }
+            guard !busy else { return }
+            let outputID = tvIsOn ? tvOnOutput : fallbackOutput
+            guard !outputID.isEmpty else { setAudioOutputStatus(""); return }
+            guard let output = SystemAudioOutput.available().first(where: { $0.id == outputID }) else {
+                setAudioOutputStatus(L("Selected audio output is unavailable"))
+                return
+            }
+            setAudioOutputStatus(output.useAsDefault() ? "" : L("Could not switch audio output"))
+        }
+    }
     func refresh() {
         guard !busy else { return }
         devices=[]; volume=nil; muted=nil; queryResults=[:]
         busy=true; scanning=true; error=false; status=L("Looking for HDMI connections…")
         Task {
-            defer { busy=false; scanning=false; drain() }
+            await hardwarePoll?.value
+            defer { busy=false; scanning=false; drain(); pollAudioIfConfigured() }
             switch await call(["connections"]) {
             case .failure(let failure): status=failure.localizedDescription; error=true; connections=[]; devices=[]; connection=0
             case .success(let response):
@@ -77,7 +128,10 @@ struct TestRecord: Codable, Identifiable {
         guard !busy else { return }
         connection=value; volume=nil; muted=nil; pending=[]; devices=[]; queryResults=[:]; lastRecord=nil
         busy=true; scanning=true
-        Task { await scanCurrent(); busy=false; scanning=false; drain() }
+        Task {
+            await hardwarePoll?.value
+            await scanCurrent(); busy=false; scanning=false; drain(); pollAudioIfConfigured()
+        }
     }
     private func scanCurrent() async {
         status=L("Looking for TVs, players, and audio systems…")
@@ -101,7 +155,7 @@ struct TestRecord: Codable, Identifiable {
         perform(id)
     }
     private func drain() {
-        guard !busy,!pending.isEmpty else { return }
+        guard !busy,hardwarePoll == nil,!pending.isEmpty else { return }
         let (id,destination,value)=pending.removeFirst()
         let bus=connection
         let title=RemoteCommand.find(id)?.title ?? L("Set Volume")

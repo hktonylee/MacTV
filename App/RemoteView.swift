@@ -177,6 +177,16 @@ struct SettingsView: View {
     init(model: RemoteController, volumeKeys: SystemVolumeBridge, tvRemote: TVRemoteBridge) {
         self.model = model; self.volumeKeys = volumeKeys; self.tvRemote = tvRemote
     }
+    private func audioOutputPicker(_ title: String, selection: Binding<String>) -> some View {
+        Picker(title, selection: selection) {
+            Text(L("Keep Current Output")).tag("")
+            ForEach(model.audioOutputs) { Text($0.name).tag($0.id) }
+            let selected = selection.wrappedValue
+            if !selected.isEmpty && !model.audioOutputs.contains(where: { $0.id == selected }) {
+                Text(L("Unavailable Output")).tag(selected)
+            }
+        }
+    }
     var body: some View {
         Form {
             Section(L("TV and Audio")) {
@@ -188,6 +198,11 @@ struct SettingsView: View {
                     if model.devices.isEmpty { Text(L("No Devices Found")).tag(UInt8(0)) }
                     ForEach(model.devices) { Text($0.name).tag($0.address) }
                 }.disabled(model.busy)
+                audioOutputPicker(L("Audio Output When TV Is On"), selection: $model.tvOnOutput)
+                audioOutputPicker(L("Audio Output Otherwise"), selection: $model.fallbackOutput)
+                if !model.audioOutputStatus.isEmpty {
+                    Text(model.audioOutputStatus).font(.callout).foregroundStyle(.secondary)
+                }
             }
             Section(L("Keyboard")) {
                 Toggle(L("Control TV with Mac volume keys"), isOn: $volumeKeys.enabled)
