@@ -59,11 +59,9 @@
 		0AF15228792695C679B8A5E6 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		177438F837C09688D21ED447 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		37EE66CDAC29C2F25CA13491 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
-		3A0B41122C2A5255FF3CAC20 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		41EB31AFD1633A37A23B42FC /* VolumeKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeKey.swift; sourceTree = "<group>"; };
 		5D4B8FE7F75CC16A6C2227A2 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		64A1070718B286CD6A3E6EE0 /* RemoteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteView.swift; sourceTree = "<group>"; };
-		6FECE0A27FD3C833FE3EA4AA /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		755DD8ED54C6FDD793EEC9F4 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7CD005D1FC7E8CCF800A7A8D /* TVRemoteBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVRemoteBridge.swift; sourceTree = "<group>"; };
 		8C0DCFAEB49C986610272399 /* MacTVCEC */ = {isa = PBXFileReference; includeInIndex = 0; path = MacTVCEC; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -218,7 +216,6 @@
 			knownRegions = (
 				Base,
 				en,
-				"zh-Hans",
 				"zh-Hant",
 			);
 			mainGroup = 55E95D7CBBA41F723D0C50A1;
@@ -295,7 +292,6 @@
 			isa = PBXVariantGroup;
 			children = (
 				5D4B8FE7F75CC16A6C2227A2 /* en */,
-				3A0B41122C2A5255FF3CAC20 /* zh-Hans */,
 				CD1F9DD8CFF0E71B5152698B /* zh-Hant */,
 			);
 			name = Localizable.strings;
@@ -305,7 +301,6 @@
 			isa = PBXVariantGroup;
 			children = (
 				8E28109822042C140741F200 /* en */,
-				6FECE0A27FD3C833FE3EA4AA /* zh-Hans */,
 				0AF15228792695C679B8A5E6 /* zh-Hant */,
 			);
 			name = InfoPlist.strings;

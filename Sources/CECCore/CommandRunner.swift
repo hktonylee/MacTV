@@ -12,7 +12,7 @@ public enum CommandRunner {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         guard FileManager.default.createFile(atPath: url.path, contents: nil),
               let file = try? FileHandle(forWritingTo: url) else {
-            return CommandResult(succeeded: false, timedOut: false, output: L("无法创建诊断日志"))
+            return CommandResult(succeeded: false, timedOut: false, output: L("Cannot create diagnostic log"))
         }
         defer { try? file.close(); try? FileManager.default.removeItem(at: url) }
         let process = Process()

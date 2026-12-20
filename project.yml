@@ -3,7 +3,7 @@ options:
   deploymentTarget:
     macOS: '14.0'
   developmentLanguage: en
-  knownRegions: [en, zh-Hans, zh-Hant]
+  knownRegions: [en, zh-Hant]
 settings:
   base:
     SWIFT_VERSION: '5.0'

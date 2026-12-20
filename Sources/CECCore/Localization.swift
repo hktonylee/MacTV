@@ -2,7 +2,7 @@ import Foundation
 
 /// Shared by the menu-bar app and its embedded CEC helper.
 public enum Localization {
-    public static let supported = ["en", "zh-Hans", "zh-Hant"]
+    public static let supported = ["en", "zh-Hant"]
     public static let language: String = {
         if let inherited = ProcessInfo.processInfo.environment["SCREEN_REMOTE_LANGUAGE"], supported.contains(inherited) { return inherited }
         return Bundle.preferredLocalizations(from: supported, forPreferences: UserDefaults.standard.stringArray(forKey: "AppleLanguages") ?? Locale.preferredLanguages).first ?? "en"

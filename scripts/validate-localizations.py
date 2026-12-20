@@ -4,10 +4,10 @@ from pathlib import Path
 import subprocess, json, re
 root = Path(__file__).resolve().parent.parent
 catalogs = {}
-for lang in ('en', 'zh-Hans', 'zh-Hant'):
+for lang in ('en', 'zh-Hant'):
     path = root / 'Sources/CECCore/Resources' / (lang + '.lproj/Localizable.strings')
     catalogs[lang] = json.loads(subprocess.check_output(['plutil', '-convert', 'json', '-o', '-', str(path)]))
-base = catalogs['zh-Hans']
+base = catalogs['en']
 pattern = r'%(?:@|(?:0?\d*)[dXu])'
 for lang, strings in catalogs.items():
     assert strings.keys() == base.keys(), f'{lang}: mismatched keys'
@@ -19,4 +19,4 @@ for directory in ('App', 'Sources', 'CLI'):
         for quoted in re.findall(r'\bL\(("(?:\\.|[^"\\])*")', path.read_text()):
             key = json.loads(quoted)
             assert key in base, f'Missing key in {path}: {key}'
-print(f'PASS: {len(base)} keys in all three languages; source coverage and placeholders match')
+print(f'PASS: {len(base)} keys in both languages; source coverage and placeholders match')

@@ -19,26 +19,26 @@ public final class CECSession {
     public init(io: CECRegisters, pause: @escaping (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)) { self.io = io; self.pause = pause }
     private func byte(_ address: UInt32) throws -> UInt8 { try io.read(address,count:1)[0] }
     private func scoped<T>(_ body: () throws -> T) throws -> T {
-        guard try byte(0x3000) & 1 != 0 else { throw CECError.failure(L("连接不支持 HDMI-CEC")) }
+        guard try byte(0x3000) & 1 != 0 else { throw CECError.failure(L("This connection does not support HDMI-CEC")) }
         let control = try byte(0x3001)
-        guard control & 1 != 0 else { throw CECError.failure(L("请在显示器设置中开启 HDMI-CEC")) }
+        guard control & 1 != 0 else { throw CECError.failure(L("Enable HDMI-CEC in your display settings")) }
         let original = try io.read(0x300e,count:2)
         let mask = UInt16(original[0]) | UInt16(original[1]) << 8
         // Reuse macOS's playback address; never impersonate the TV/audio receiver.
         guard let address = [4,8,11].first(where: { mask & (1 << $0) != 0 }) else {
-            throw CECError.failure(L("Mac 尚未分配 CEC 播放设备地址，请重新连接 HDMI"))
+            throw CECError.failure(L("Mac has no CEC playback address. Reconnect HDMI."))
         }
         source = UInt8(address)
         return try body()
     }
     private func transmit(_ payload: [UInt8], destination: UInt8 = 0) throws {
-        guard destination < 16, payload.count <= 15 else { throw CECError.failure(L("无效的 CEC 帧")) }
+        guard destination < 16, payload.count <= 15 else { throw CECError.failure(L("Invalid CEC frame")) }
         var ready = false
         for _ in 0..<100 {
             if try byte(0x3003) & 0x80 == 0 { ready = true; break }
             pause(0.01)
         }
-        guard ready else { throw CECError.failure(L("CEC 通道正忙，请重试")) }
+        guard ready else { throw CECError.failure(L("CEC channel is busy. Try again.")) }
         try io.write(0x3004,bytes:[0xf0])
         let frame = [source << 4 | destination] + payload
         try io.write(0x3020,bytes:frame)
@@ -47,7 +47,7 @@ public final class CECSession {
             let flags = try byte(0x3004)
             if flags & 0xe0 != 0 {
                 try io.write(0x3004,bytes:[flags & 0xf0])
-                throw CECError.failure(flags & 0x20 != 0 ? L("CEC 线路发生冲突，请重试") : String(format:L("设备未确认 CEC 指令（0x%02X）"),flags))
+                throw CECError.failure(flags & 0x20 != 0 ? L("CEC bus conflict. Try again.") : String(format:L("Device did not acknowledge the CEC command (0x%02X)"),flags))
             }
             if flags & 0x10 != 0 {
                 try io.write(0x3004,bytes:[0x10])
@@ -62,10 +62,10 @@ public final class CECSession {
             }
             pause(0.001)
         }
-        throw CECError.failure(L("CEC 发送超时"))
+        throw CECError.failure(L("CEC transmission timed out"))
     }
     public func press(_ key: UInt8) throws {
-        guard [UInt8(0x41),0x42,0x43].contains(key) else { throw CECError.failure(L("不支持的音量操作")) }
+        guard [UInt8(0x41),0x42,0x43].contains(key) else { throw CECError.failure(L("Unsupported volume action")) }
         try scoped {
             do { try transmit([0x44,key]) }
             catch { try? transmit([0x45]); throw error }
@@ -74,10 +74,10 @@ public final class CECSession {
         }
     }
     public func sendKey(_ key: UInt8, to target: UInt8) throws {
-        guard target < 15 else { throw CECError.failure(L("遥控按键必须发给单个设备")) }
-        guard RemoteCommand.all.contains(where: { $0.key == key }) else { throw CECError.failure(L("未知遥控按键")) }
+        guard target < 15 else { throw CECError.failure(L("Remote keys must target a single device")) }
+        guard RemoteCommand.all.contains(where: { $0.key == key }) else { throw CECError.failure(L("Unknown remote key")) }
         try scoped {
-            guard target != source else { throw CECError.failure(L("这个地址属于 Mac 自身，请选择其他设备")) }
+            guard target != source else { throw CECError.failure(L("This address belongs to your Mac. Choose another device.")) }
             do { try transmit([0x44,key],destination:target) }
             catch { try? transmit([0x45],destination:target); throw error }
             pause(0.06)
@@ -85,15 +85,15 @@ public final class CECSession {
         }
     }
     public func command(_ payload: [UInt8], to target: UInt8) throws {
-        guard target < 15, !payload.isEmpty else { throw CECError.failure(L("请选择单个设备")) }
+        guard target < 15, !payload.isEmpty else { throw CECError.failure(L("Choose a single device")) }
         try scoped {
-            guard target != source else { throw CECError.failure(L("不能向 Mac 自身发送遥控指令")) }
+            guard target != source else { throw CECError.failure(L("Cannot send remote commands to this Mac")) }
             try transmit(payload,destination:target)
         }
     }
     public func query(_ payload: [UInt8], to target: UInt8, reply: UInt8, attempts: Int = 1000) throws -> [UInt8] {
         try scoped {
-            guard target < 15, target != source else { throw CECError.failure(L("请选择其他设备")) }
+            guard target < 15, target != source else { throw CECError.failure(L("Choose another device")) }
             let previous = try io.read(0x3010,count:16)
             if previous[1] == reply,previous[0] >> 4 == target {
                 _ = try? query([reply == 0x90 ? 0x46 : 0x8f],to:target,reply:reply == 0x90 ? 0x47 : 0x90,attempts:300)
@@ -110,7 +110,7 @@ public final class CECSession {
                 let fresh = frame != baseline || (flags & 1 != 0 && info & 0x80 != 0 && info & 15 > 0)
                 if fresh, fromTarget, destination == source || destination == 15 {
                     if frame[1] == 0, frame[2] == payload[0] {
-                        throw CECError.failure(L("设备拒绝此功能（Feature Abort，原因 %@）", String(frame[3])))
+                        throw CECError.failure(L("Device rejected this feature (Feature Abort, reason %@)", String(frame[3])))
                     }
                     if frame[1] == reply {
                         // Fixed-length replies don't depend on RX info, which macOS may consume.
@@ -123,18 +123,18 @@ public final class CECSession {
                 }
                 pause(0.001)
             }
-            throw CECError.failure(L("未收到新的状态回复；设备可能不支持此查询，或回复被系统接收"))
+            throw CECError.failure(L("No new status reply. The device may not support this query, or macOS may have received the reply."))
         }
     }
     public func activateMac(physical address:UInt16) throws {
-        guard EDIDAddress.valid(address) else { throw CECError.failure(L("无效的 HDMI 物理地址")) }
+        guard EDIDAddress.valid(address) else { throw CECError.failure(L("Invalid HDMI physical address")) }
         try scoped {
             try transmit([0x04],destination:0)
             try transmit([0x82,UInt8(address >> 8),UInt8(address & 255)],destination:15)
         }
     }
     public func route(to address: UInt16) throws {
-        guard EDIDAddress.valid(address) else { throw CECError.failure(L("无效的 HDMI 输入地址")) }
+        guard EDIDAddress.valid(address) else { throw CECError.failure(L("Invalid HDMI input address")) }
         try scoped {
             try transmit([0x86, UInt8(address >> 8), UInt8(address & 255)], destination: 15)
         }
@@ -167,14 +167,14 @@ public final class CECSession {
                 if frame != baseline, frame[0] == source, frame[1] == expected {
                     if wantName {
                         let name = frame.dropFirst(2).prefix { $0 >= 0x20 && $0 < 0x7f }
-                        return String(bytes:name,encoding:.ascii) ?? L("HDMI 显示器")
+                        return String(bytes:name,encoding:.ascii) ?? L("HDMI Display")
                     }
-                    guard frame[2] <= 3 else { throw CECError.failure(L("显示器返回了无效的电源状态")) }
-                    return L("HDMI 显示器")
+                    guard frame[2] <= 3 else { throw CECError.failure(L("Display returned an invalid power status")) }
+                    return L("HDMI Display")
                 }
                 pause(0.001)
             }
-            throw CECError.failure(L("显示器未回应，请重试连接"))
+            throw CECError.failure(L("Display did not respond. Reconnect and try again."))
         }
     }
 }

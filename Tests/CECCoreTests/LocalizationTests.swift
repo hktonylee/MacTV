@@ -3,9 +3,9 @@ import XCTest
 
 final class LocalizationTests: XCTestCase {
     func testMenuTranslations() {
-        XCTAssertEqual(Localization.text("输入源", language: "en"), "Inputs")
-        XCTAssertEqual(Localization.text("输入源", language: "zh-Hans"), "输入源")
-        XCTAssertEqual(Localization.text("输入源", language: "zh-Hant"), "輸入源")
+        XCTAssertEqual(Localization.text("Inputs", language: "en"), "Inputs")
+        XCTAssertEqual(Bundle.preferredLocalizations(from: Localization.supported, forPreferences: ["zh-Hans"]).first, "en")
+        XCTAssertEqual(Localization.text("Inputs", language: "zh-Hant"), "輸入源")
         XCTAssertEqual(Localization.text("MacTV", language: "zh-Hant"), "MacTV")
     }
     func testFormattingKeepsDeviceNamesLiteral() {

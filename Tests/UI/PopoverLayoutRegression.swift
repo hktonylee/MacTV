@@ -16,18 +16,18 @@ import SwiftUI
         print("\(stage): window=\(frame) content=\(content) visible=\(safe) within=\(valid)")
         if !valid { failures.append(stage) }
     }
-    model.scanning = true; model.status = L("正在寻找电视…")
+    model.scanning = true; model.status = L("Looking for a TV…")
     try? await Task.sleep(for: .milliseconds(200))
     show()
     try? await Task.sleep(for: .milliseconds(600))
     check("loading")
     model.connection = 1
     model.connections = [CECConnection(id: 1, name: "HDMI")]
-    model.devices = [CECDevice(address: 0, name: "布局测试电视")]
-    model.scanning = false; model.status = L("已连接 · HDMI-CEC")
+    model.devices = [CECDevice(address: 0, name: "Layout Test TV")]
+    model.scanning = false; model.status = L("Connected · HDMI-CEC")
     try? await Task.sleep(for: .milliseconds(600))
     check("discovered while open")
-    model.status = L("未收到新的状态回复；设备可能不支持此查询，或回复被系统接收")
+    model.status = L("No new status reply. The device may not support this query, or macOS may have received the reply.")
     try? await Task.sleep(for: .milliseconds(600))
     check("multiline feedback")
     popover.performClose(nil)

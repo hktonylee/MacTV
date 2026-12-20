@@ -8,11 +8,11 @@ import SwiftUI
         let model = RemoteController()
         model.connections = [CECConnection(id: 1, name: "HDMI")]
         model.connection = 1
-        model.devices = [CECDevice(address: 0, name: L("客厅电视"))]
-        model.status = L("方向键移动 · Return 确认")
+        model.devices = [CECDevice(address: 0, name: L("Living Room TV"))]
+        model.status = L("Arrow keys to navigate · Return to select")
         model.records = []
         let keys = SystemVolumeBridge(ready: { false }, action: { _ in }, monitoring: false)
-        keys.status = L("已接管 HDMI 输出的音量键和静音键")
+        keys.status = L("HDMI volume and mute keys are enabled")
         capture(RemoteView(model: model, volumeKeys: keys, openSettings: {}), name: "remote", size: NSSize(width: 320, height: 550))
         capture(SettingsView(model: model, volumeKeys: keys, tvRemote: TVRemoteBridge()), name: "settings", size: NSSize(width: 540, height: 740))
     }

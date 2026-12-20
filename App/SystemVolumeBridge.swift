@@ -5,9 +5,9 @@ import SwiftUI
 
 @MainActor final class SystemVolumeBridge:ObservableObject {
     @Published var enabled:Bool { didSet { UserDefaults.standard.set(enabled,forKey:"systemVolumeKeys"); update() } }
-    @Published var status=L("正在检查音量键权限…")
+    @Published var status=L("Checking volume key permissions…")
     @Published var needsPermission=false
-    @Published var lastKey=L("尚未收到音量键")
+    @Published var lastKey=L("No volume key received yet")
     private var tap:CFMachPort?
     private var source:CFRunLoopSource?
     private var timer:Timer?
@@ -38,11 +38,11 @@ import SwiftUI
         hdmiOutput=isHDMIOutput()
         let permissionRequired = enabled && !AXIsProcessTrusted()
         if needsPermission != permissionRequired { needsPermission = permissionRequired }
-        if !enabled { stop();setStatus(L("音量键接管已关闭"));return }
-        if needsPermission { stop();setStatus(L("需要允许“MacTV”使用辅助功能"));return }
+        if !enabled { stop();setStatus(L("Volume key control is off"));return }
+        if needsPermission { stop();setStatus(L("Allow MacTV in Accessibility settings"));return }
         if tap == nil { start() }
-        guard tap != nil else { setStatus(L("音量键监听未启动，请重新打开 App"));return }
-        setStatus(!hdmiOutput ? L("当前不是 HDMI 输出，音量键交给 macOS") : !ready() ? L("等待可用的 HDMI 显示器") : L("已接管 HDMI 输出的音量键和静音键"))
+        guard tap != nil else { setStatus(L("Volume key monitoring did not start. Reopen the app."));return }
+        setStatus(!hdmiOutput ? L("Audio is not using HDMI; macOS controls volume keys") : !ready() ? L("Waiting for an available HDMI display") : L("HDMI volume and mute keys are enabled"))
     }
     // Unchanged @Published assignments still invalidate hidden SwiftUI views.
     private func setStatus(_ value: String) {
@@ -88,7 +88,7 @@ import SwiftUI
         let now=ProcessInfo.processInfo.systemUptime
         if key.code != 7 && now-lastSent < 0.10 { return nil }
         lastSent=now
-        lastKey=L("收到：") + (key.code == 0 ? L("音量加") : key.code == 1 ? L("音量减") : L("静音")) + " · " + Date().formatted(date:.omitted,time:.standard)
+        lastKey=L("Received: ") + (key.code == 0 ? L("Volume Up") : key.code == 1 ? L("Volume Down") : L("Mute")) + " · " + Date().formatted(date:.omitted,time:.standard)
         action(key.command)
         return nil
     }

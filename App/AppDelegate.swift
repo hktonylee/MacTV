@@ -28,7 +28,7 @@ import SwiftUI
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "appletvremote.gen4", accessibilityDescription: L("MacTV"))
         item.button?.image?.isTemplate = true
-        item.button?.toolTip = L("MacTV · 点击打开，右键查看命令")
+        item.button?.toolTip = L("MacTV · Click to open, right-click for commands")
         item.button?.target = self; item.button?.action = #selector(toggle)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         popover.behavior = .transient
@@ -99,7 +99,7 @@ import SwiftUI
         if settingsWindow == nil {
             let controller = NSHostingController(rootView: SettingsView(model: model, volumeKeys: volumeKeys, tvRemote: tvRemote))
             let window = NSWindow(contentViewController: controller)
-            window.title = L("MacTV 设置")
+            window.title = L("MacTV Settings")
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(NSSize(width: 500, height: 520))
             window.center(); window.isReleasedWhenClosed = false
@@ -115,9 +115,9 @@ import SwiftUI
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
             entry.target = self; menu.addItem(entry)
         }
-        add(L("打开遥控器"), #selector(show))
+        add(L("Open Remote"), #selector(show))
         menu.addItem(.separator())
-        for group in [L("声音"), L("导航"), L("输入与频道"), L("电源")] {
+        for group in [L("Audio"), L("Navigation"), L("Inputs and Channels"), L("Power")] {
             let entry = NSMenuItem(title: group, action: nil, keyEquivalent: ""), submenu = NSMenu()
             submenu.autoenablesItems = false
             for command in RemoteCommand.all where command.group == group {
@@ -128,9 +128,9 @@ import SwiftUI
             entry.submenu = submenu; menu.addItem(entry)
         }
         menu.addItem(.separator())
-        add(L("重新检测电视"), #selector(refresh))
-        add(L("设置…"), #selector(showSettings), key: ",")
-        add(L("退出 MacTV"), #selector(quit), key: "q")
+        add(L("Scan for TV Again"), #selector(refresh))
+        add(L("Settings…"), #selector(showSettings), key: ",")
+        add(L("Quit MacTV"), #selector(quit), key: "q")
         item.menu = menu; item.button?.performClick(nil)
     }
     func menuDidClose(_ menu: NSMenu) { item.menu = nil }
@@ -142,8 +142,8 @@ import SwiftUI
     private func render(to directory: String) {
         let fixture = RemoteController()
         fixture.connections = [CECConnection(id: 1, name: "HDMI")]
-        fixture.connection = 1; fixture.devices = [CECDevice(address: 0, name: L("客厅电视"))]
-        fixture.status = L("方向键移动 · Return 确认")
+        fixture.connection = 1; fixture.devices = [CECDevice(address: 0, name: L("Living Room TV"))]
+        fixture.status = L("Arrow keys to navigate · Return to select")
         let bridge = SystemVolumeBridge(ready: { false }, action: { _ in }, monitoring: false)
         try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {

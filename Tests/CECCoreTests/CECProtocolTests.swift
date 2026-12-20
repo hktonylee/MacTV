@@ -56,7 +56,7 @@ final class CECProtocolTests: XCTestCase {
     }
     func testProbeRecognizesFreshReplyAfterSystemClearsReceiveInfo() throws {
         let io = Registers(); io.replyToProbe = true
-        XCTAssertEqual(try CECSession(io:io,pause:{ _ in }).probe(), "HDMI 显示器")
+        XCTAssertEqual(try CECSession(io:io,pause:{ _ in }).probe(), L("HDMI Display"))
     }
     func testRejectsNonAudioCommands() {
         let io = Registers()

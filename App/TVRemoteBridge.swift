@@ -18,7 +18,7 @@ import CoreAudio
         }
     }
     private var pointerSpeed: TVPointerSpeed { TVPointerSpeed(level: pointerSpeedLevel) }
-    @Published var status = L("电视遥控器控制已关闭")
+    @Published var status = L("TV remote control is off")
     @Published var lastReceived = ""
     private var pointerMotion = TVPointerMotion()
     private var confirmation = TVPointerConfirmation()
@@ -33,7 +33,7 @@ import CoreAudio
         let desired = enabled && !paused ? connection : 0
         guard desired != activeConnection || (desired != 0 && task == nil) else {
             if desired == 0 {
-                let value = enabled ? L("等待 HDMI 连接空闲") : L("电视遥控器控制已关闭")
+                let value = enabled ? L("Waiting for the HDMI connection to be ready") : L("TV remote control is off")
                 if status != value { status = value }
             }
             return
@@ -42,11 +42,11 @@ import CoreAudio
         task?.cancel(); task = nil; activeConnection = desired
         generation = UUID()
         guard desired != 0 else {
-            status = enabled ? L("等待 HDMI 连接空闲") : L("电视遥控器控制已关闭")
+            status = enabled ? L("Waiting for the HDMI connection to be ready") : L("TV remote control is off")
             return
         }
         let token = generation
-        status = L("等待电视遥控器按键…")
+        status = L("Waiting for a TV remote button…")
         task = Task.detached(priority: .utility) { [weak self] in
             do {
                 let io = try NativeCEC(connectionID: desired)
@@ -92,11 +92,11 @@ import CoreAudio
 
     private func receive(_ received: TVRemoteAction, token: UUID) {
         guard enabled, token == generation else { return }
-        let titles: [TVRemoteAction: String] = [.play: L("播放"), .pause: L("暂停"), .stop: L("停止"),
-            .togglePlayPause: L("确认"), .next: L("下一首"), .previous: L("上一首"),
-            .volumeUp: L("音量加"), .volumeDown: L("音量减"), .mute: L("静音"),
-            .back: L("返回"), .up: L("向上"), .down: L("向下"), .left: L("向左"), .right: L("向右")]
-        lastReceived = L("收到电视按键：%@", titles[received] ?? received.rawValue)
+        let titles: [TVRemoteAction: String] = [.play: L("Play"), .pause: L("Pause"), .stop: L("Stop"),
+            .togglePlayPause: L("Select"), .next: L("Next track"), .previous: L("Previous track"),
+            .volumeUp: L("Volume Up"), .volumeDown: L("Volume Down"), .mute: L("Mute"),
+            .back: L("Back"), .up: L("Up"), .down: L("Down"), .left: L("Left"), .right: L("Right")]
+        lastReceived = L("TV remote button received: %@", titles[received] ?? received.rawValue)
         if received != .togglePlayPause { confirmation.cancel() }
         if received == .back {
             pointerMotion.stop()
@@ -121,19 +121,19 @@ import CoreAudio
         case .previousApp: postKeyboard(key: 48, flags: [.maskCommand, .maskShift])
         case .nextApp: postKeyboard(key: 48, flags: .maskCommand)
         case .volumeUp, .volumeDown, .mute:
-            status = Self.adjustVolume(action) ? L("已调整 Mac 输出音量") : L("当前输出不支持 Mac 软件音量，请用电视自身音量控制")
+            status = Self.adjustVolume(action) ? L("Mac output volume adjusted") : L("This output does not support Mac software volume. Use the TV’s own volume control.")
         default:
             let commands: [TVRemoteAction: UInt32] = [.play: 0, .pause: 1, .togglePlayPause: 2, .stop: 3, .next: 4, .previous: 5]
             guard let command = commands[action], let send = Self.sendCommand else {
-                status = L("当前 macOS 不支持播放控制接口"); return
+                status = L("Playback control is unavailable on this version of macOS"); return
             }
-            status = send(command, nil) ? L("已请求控制 Mac 播放；实际响应取决于播放器") : L("播放器未接受控制请求")
+            status = send(command, nil) ? L("Playback command requested; response depends on the player") : L("The player did not accept the control request")
         }
     }
     private func performPointer(_ action: TVRemoteAction, distance: Double = 24, rightClick: Bool = false) {
         guard AXIsProcessTrusted() else {
             pointerMotion.stop(); confirmation.cancel()
-            status = L("鼠标控制需要辅助功能权限，请在设置的键盘部分允许辅助功能")
+            status = L("Mouse control requires Accessibility permission. Allow it in the Keyboard section of settings.")
             return
         }
         guard let position = CGEvent(source: nil)?.location else { return }
@@ -154,7 +154,7 @@ import CoreAudio
             guard let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
                                       mouseCursorPosition: point, mouseButton: .left) else { return }
             event.post(tap: .cghidEventTap)
-            status = L("已请求移动鼠标")
+            status = L("Mouse movement requested")
         } else {
             guard let down = CGEvent(mouseEventSource: nil, mouseType: rightClick ? .rightMouseDown : .leftMouseDown,
                                      mouseCursorPosition: position, mouseButton: rightClick ? .right : .left),
@@ -164,13 +164,13 @@ import CoreAudio
             up.setIntegerValueField(.mouseEventClickState, value: 1)
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
-            status = rightClick ? L("已请求右键菜单") : L("已请求鼠标单击")
+            status = rightClick ? L("Context menu requested") : L("Mouse click requested")
         }
     }
 
     private func postKeyboard(key: CGKeyCode, flags: CGEventFlags = []) {
         guard AXIsProcessTrusted() else {
-            status = L("请允许辅助功能以使用遥控按键")
+            status = L("Allow Accessibility to use remote keyboard controls.")
             return
         }
         guard let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
@@ -186,7 +186,7 @@ import CoreAudio
         down.flags = flags; up.flags = flags
         down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
         shiftUp?.post(tap: .cghidEventTap); commandUp?.post(tap: .cghidEventTap)
-        status = L("已发送快捷键")
+        status = L("Keyboard shortcut sent")
     }
 
     // Use discrete play/pause commands, not a toggle for every incoming key.
