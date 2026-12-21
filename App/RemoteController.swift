@@ -94,11 +94,19 @@ struct TestRecord: Codable, Identifiable {
             do {
                 let io = try NativeCEC(connectionID: bus)
                 var previous = try TVRemoteSnapshot.read(io)?.frame
+                var macPath: UInt16?
                 while !Task.isCancelled {
                     try await Task.sleep(nanoseconds: 50_000_000)
-                    guard let frame = try TVRemoteSnapshot.read(io)?.frame, frame != previous else { continue }
-                    previous = frame
-                    guard let path = CECSession.routingPath(frame) else { continue }
+                    guard let sample = try TVRemoteSnapshot.read(io), sample.frame != previous else { continue }
+                    previous = sample.frame
+                    let path: UInt16
+                    if CECSession.targetsMac(sample.frame, localAddress: sample.address) {
+                        if macPath == nil { macPath = try? NativeCEC.macPhysicalAddress(connectionID: bus) }
+                        guard let macPath else { continue }
+                        path = macPath
+                    } else if let route = CECSession.routingPath(sample.frame) {
+                        path = route
+                    } else { continue }
                     await MainActor.run { [weak self] in
                         guard let self, !Task.isCancelled, self.activePath != path else { return }
                         self.activePath = path

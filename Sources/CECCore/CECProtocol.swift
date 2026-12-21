@@ -145,6 +145,13 @@ public final class CECSession {
         }
     }
 
+    // Some TVs target the selected player without echoing its Active Source.
+    // Give Deck Status (On) starts status updates. A one-time query can be discovery.
+    static func targetsMac(_ frame: [UInt8], localAddress: UInt8) -> Bool {
+        guard frame.count == 3, frame[0] == localAddress else { return false }
+        return (frame[1] == 0x1a && frame[2] == 1) || frame[1] == 0x44
+    }
+
     static func routingPath(_ frame: [UInt8]) -> UInt16? {
         guard frame.count >= 4, frame[0] & 15 == 15 else { return nil }
         switch (frame[1], frame.count) {

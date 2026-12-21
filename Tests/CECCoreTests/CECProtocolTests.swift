@@ -158,6 +158,15 @@ final class AudioRouteTests: XCTestCase {
         XCTAssertNil(try session.requestActiveSource())
     }
 
+    func testTVTargetingMacWithoutRoutingBroadcast() {
+        XCTAssertTrue(CECSession.targetsMac([8, 0x1a, 1], localAddress: 8))
+        XCTAssertTrue(CECSession.targetsMac([8, 0x44, 0], localAddress: 8))
+        for frame: [UInt8] in [[8, 0x1a, 2], [8, 0x1a, 3], [8, 0x90, 0], [8, 0x44],
+                               [4, 0x44, 0], [0x58, 0x44, 0], [15, 0x44, 0]] {
+            XCTAssertFalse(CECSession.targetsMac(frame, localAddress: 8))
+        }
+    }
+
     func testRoutingBroadcastsUseFullPhysicalPath() {
         XCTAssertEqual(CECSession.routingPath([0x0f, 0x86, 0x40, 0]), 0x4000)
         XCTAssertEqual(CECSession.routingPath([0x5f, 0x81, 0x23, 0x10]), 0x2310)
