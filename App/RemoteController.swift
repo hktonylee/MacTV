@@ -205,6 +205,10 @@ struct TestRecord: Codable, Identifiable {
             switch response {
             case .success(let value):
                 status=value.message; error=false
+                if id == "macInput", routesAudio, bus == connection {
+                    monitorRoute(bus)
+                    activePath = value.activePath
+                }
                 if id == "audioStatus", bus == connection, destination == audioTarget, let raw=value.raw, raw.count == 3 {
                     let level=Int(raw[2] & 127); volume=level <= 100 ? level : nil; muted=raw[2] & 128 != 0
                 } else if ["volumeUp","volumeDown","mute"].contains(id) { volume=nil; muted=nil }
@@ -219,6 +223,7 @@ struct TestRecord: Codable, Identifiable {
             }
             if records.count > 500 { records=Array(records.prefix(500)) }
             save(); busy=false; drain()
+            if id == "macInput" { pollAudioIfConfigured() }
         }
     }
     func mark(_ observation:String) {

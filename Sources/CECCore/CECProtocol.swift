@@ -155,12 +155,16 @@ public final class CECSession {
         }
     }
 
-    public func activateMac(physical address:UInt16) throws {
+    @discardableResult public func activateMac(physical address:UInt16) throws -> CECResponse {
         guard EDIDAddress.valid(address) else { throw CECError.failure(L("Invalid HDMI physical address")) }
         try scoped {
             try transmit([0x04],destination:0)
             try transmit([0x82,UInt8(address >> 8),UInt8(address & 255)],destination:15)
         }
+        // Our outgoing Active Source announcement never enters the RX buffer.
+        var response = CECResponse(message:L("Requested switch to this Mac"),acknowledged:acknowledged)
+        response.activePath = address
+        return response
     }
     public func route(to address: UInt16) throws {
         guard EDIDAddress.valid(address) else { throw CECError.failure(L("Invalid HDMI input address")) }

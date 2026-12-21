@@ -180,7 +180,13 @@ final class EDIDRoutingTests:XCTestCase {
     }
     func testActiveSourceUsesVerifiedAddressAndBroadcast() throws {
         let io=Registers()
-        try CECSession(io:io,pause:{_ in}).activateMac(physical:0x2310)
+        let activation = try CECSession(io:io,pause:{_ in}).activateMac(physical:0x2310)
+        XCTAssertEqual(activation.activePath, 0x2310)
+        var poll = CECResponse(message: "", raw: [0x04, 0x90, 0])
+        poll.macPath = 0x2310
+        XCTAssertTrue(poll.showsMac(lastPath: activation.activePath))
+        poll.activePath = 0
+        XCTAssertFalse(poll.showsMac(lastPath: activation.activePath))
         XCTAssertEqual(io.sent,[[0x40,0x04],[0x4f,0x82,0x23,0x10]])
     }
     func testEDIDRequiresValidChecksumAndHDMIVendorBlock() {

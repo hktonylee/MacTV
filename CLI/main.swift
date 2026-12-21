@@ -46,8 +46,7 @@ do {
         } else if action == "macInput" || action == "macAddress" || action == "audioOn" {
             let address=try NativeCEC.macPhysicalAddress(connectionID:connectionID)
             if action == "macInput" {
-                try session.activateMac(physical:address)
-                try emit(.init(message:L("Requested switch to this Mac"),acknowledged:session.acknowledged))
+                try emit(session.activateMac(physical:address))
             } else if action == "audioOn" {
                 guard target == 5 else { throw CECError.failure(L("External audio control must target audio system address 5")) }
                 try session.command([0x70,UInt8(address >> 8),UInt8(address & 255)],to:5)
