@@ -317,7 +317,7 @@
 "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels." = "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels.";
 
 "Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels." = "Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels.";
-"Audio Output When TV Is On" = "Audio Output When TV Is On";
+"Audio Output When TV Shows This Mac" = "Audio Output When TV Shows This Mac";
 "Audio Output Otherwise" = "Audio Output Otherwise";
 "Keep Current Output" = "Keep Current Output";
 "Unavailable Output" = "Unavailable Output";

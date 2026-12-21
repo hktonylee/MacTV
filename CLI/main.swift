@@ -32,7 +32,15 @@ do {
         let target=args.count > 2 ? UInt8(args[2]) : 0
         guard let target, target < 15 else { throw CECError.failure(L("Invalid target address")) }
         let session=CECSession(io:try NativeCEC(connectionID:connectionID))
-        if action == "discover" {
+        if action == "audioRoute" {
+            let power = try session.query([0x8f], to: 0, reply: 0x90)
+            var response = CECResponse(message: describe(power), raw: power)
+            if response.tvIsOn {
+                response.macPath = try NativeCEC.macPhysicalAddress(connectionID: connectionID)
+                response.activePath = try session.requestActiveSource()
+            }
+            try emit(response)
+        } else if action == "discover" {
             let devices=try session.discover()
             try emit(.init(message:devices.isEmpty ? L("No device reply yet. You can select a target manually to test.") : L("Devices found: %@", String(devices.count)),devices:devices))
         } else if action == "macInput" || action == "macAddress" || action == "audioOn" {

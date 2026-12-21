@@ -198,7 +198,7 @@ struct SettingsView: View {
                     if model.devices.isEmpty { Text(L("No Devices Found")).tag(UInt8(0)) }
                     ForEach(model.devices) { Text($0.name).tag($0.address) }
                 }.disabled(model.busy)
-                audioOutputPicker(L("Audio Output When TV Is On"), selection: $model.tvOnOutput)
+                audioOutputPicker(L("Audio Output When TV Shows This Mac"), selection: $model.tvOnOutput)
                 audioOutputPicker(L("Audio Output Otherwise"), selection: $model.fallbackOutput)
                 if !model.audioOutputStatus.isEmpty {
                     Text(model.audioOutputStatus).font(.callout).foregroundStyle(.secondary)

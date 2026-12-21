@@ -7,12 +7,13 @@ final class Registers: CECRegisters {
     var consumed = false
     var tx: UInt8 = 0
     var rx = [UInt8](repeating: 0, count: 16)
+    var activeReply: [UInt8]?
     var replyToName = false
     var replyToProbe = false
     var neverCompletes = false
     func read(_ a: UInt32, count: Int) throws -> [UInt8] {
         if a == 0x3010 { return Array(rx.prefix(count)) }
-        if a == 0x3002 { return [0xd2] }
+        if a == 0x3002 { return [0xd0 + UInt8(activeReply?.count ?? 3) - 1] }
         if a == 0x3000 { return [7] }
         if a == 0x3001 { return [1] }
         if a == 0x300e { return mask }
@@ -23,6 +24,9 @@ final class Registers: CECRegisters {
     func write(_ a: UInt32, bytes: [UInt8]) throws {
         if a == 0x3020 {
             sent.append(bytes)
+            if bytes == [0x4f, 0x85], let activeReply {
+                rx = activeReply + Array(repeating: 0, count: 16 - activeReply.count)
+            }
             if replyToName && bytes == [0x40,0x46] {
                 let name=Array("MiTV-MFFU1".utf8)
                 rx=[0x04,0x47]+name+Array(repeating:0,count:14-name.count)
@@ -118,6 +122,49 @@ final class TVPowerResponseTests: XCTestCase {
         for reply in replies {
             XCTAssertFalse(CECResponse(message: "Power: Powered On", raw: reply).tvIsOn)
         }
+    }
+}
+
+final class AudioRouteTests: XCTestCase {
+    func testPowerAloneCannotSelectMacAndFreshReportOverridesPreviousInput() throws {
+        var response = CECResponse(message: "", raw: [8, 0x90, 0])
+        XCTAssertFalse(response.showsMac(lastPath: nil))
+        response.macPath = 0x4000
+        XCTAssertFalse(response.showsMac(lastPath: nil))
+        XCTAssertTrue(response.showsMac(lastPath: 0x4000))
+        response.activePath = 0x1000
+        XCTAssertFalse(response.showsMac(lastPath: 0x4000))
+        response.activePath = 0x4000
+        let decoded = try JSONDecoder().decode(CECResponse.self, from: JSONEncoder().encode(response))
+        XCTAssertTrue(decoded.showsMac(lastPath: 0x1000))
+        response.raw = [8, 0x90, 1]
+        XCTAssertFalse(response.showsMac(lastPath: 0x4000))
+        response.raw = nil
+        XCTAssertFalse(response.showsMac(lastPath: 0x4000))
+    }
+
+    func testRequestsActiveSourceWithoutSwitchingInput() throws {
+        let io = Registers()
+        io.activeReply = [0x4f, 0x82, 0x10, 0]
+        let session = CECSession(io: io, pause: { _ in })
+        XCTAssertEqual(try session.requestActiveSource(), 0x1000)
+        XCTAssertEqual(io.sent, [[0x4f, 0x85]])
+        XCTAssertNil(try session.requestActiveSource()) // stale buffer
+        io.activeReply = [0x0f, 0x80, 0x40, 0, 0x30, 0]
+        XCTAssertEqual(try session.requestActiveSource(), 0x3000)
+        io.activeReply = [0x0f, 0x86, 0x40]
+        XCTAssertNil(try session.requestActiveSource())
+        io.activeReply = [0x0f, 0x82, 0x40, 0, 0, 0, 0]
+        XCTAssertNil(try session.requestActiveSource())
+    }
+
+    func testRoutingBroadcastsUseFullPhysicalPath() {
+        XCTAssertEqual(CECSession.routingPath([0x0f, 0x86, 0x40, 0]), 0x4000)
+        XCTAssertEqual(CECSession.routingPath([0x5f, 0x81, 0x23, 0x10]), 0x2310)
+        XCTAssertEqual(CECSession.routingPath([0x0f, 0x82, 0, 0]), 0)
+        XCTAssertNil(CECSession.routingPath([8, 0x82, 0x40, 0]))
+        XCTAssertNil(CECSession.routingPath([0x0f, 0x80, 0x40, 0]))
+        XCTAssertNil(CECSession.routingPath([0x0f, 0x90, 0, 0]))
     }
 }
 

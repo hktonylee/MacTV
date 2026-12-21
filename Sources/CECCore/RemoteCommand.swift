@@ -97,9 +97,15 @@ public struct CECResponse: Codable, Sendable {
     public var raw: [UInt8]?
     public var devices: [CECDevice]?
     public var connections: [CECConnection]?
+    public var macPath: UInt16?
+    public var activePath: UInt16?
     public var tvIsOn: Bool {
         guard let raw, raw.count == 3, raw[0] >> 4 == 0, raw[1] == 0x90 else { return false }
         return raw[2] == 0
+    }
+    func showsMac(lastPath: UInt16?) -> Bool {
+        guard tvIsOn, let macPath, EDIDAddress.valid(macPath) else { return false }
+        return (activePath ?? lastPath) == macPath
     }
     public init(message:String, acknowledged:Bool = false, raw:[UInt8]? = nil, devices:[CECDevice]? = nil, connections:[CECConnection]? = nil) {
         self.message=message; self.acknowledged=acknowledged; self.raw=raw; self.devices=devices; self.connections=connections

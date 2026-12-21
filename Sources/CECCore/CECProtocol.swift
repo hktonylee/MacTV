@@ -126,6 +126,35 @@ public final class CECSession {
             throw CECError.failure(L("No new status reply. The device may not support this query, or macOS may have received the reply."))
         }
     }
+    // Request Active Source is a broadcast. Never announce or select an input here.
+    public func requestActiveSource() throws -> UInt16? {
+        try scoped {
+            let baseline = try io.read(0x3010, count: 6)
+            try transmit([0x85], destination: 15)
+            for _ in 0..<40 {
+                let frame = try io.read(0x3010, count: 6)
+                if frame != baseline {
+                    let length = Int(try byte(0x3002) & 15) + 1
+                    if length <= frame.count, let path = Self.routingPath(Array(frame.prefix(length))) {
+                        return path
+                    }
+                }
+                pause(0.015)
+            }
+            return nil
+        }
+    }
+
+    static func routingPath(_ frame: [UInt8]) -> UInt16? {
+        guard frame.count >= 4, frame[0] & 15 == 15 else { return nil }
+        switch (frame[1], frame.count) {
+        case (0x82, 4), (0x81, 4), (0x86, 4), (0x80, 6):
+            // Routing Change ends with the new path. TV apps can use 0.0.0.0.
+            return UInt16(frame[frame.count - 2]) << 8 | UInt16(frame[frame.count - 1])
+        default: return nil
+        }
+    }
+
     public func activateMac(physical address:UInt16) throws {
         guard EDIDAddress.valid(address) else { throw CECError.failure(L("Invalid HDMI physical address")) }
         try scoped {

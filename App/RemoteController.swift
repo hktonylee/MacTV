@@ -36,6 +36,9 @@ struct TestRecord: Codable, Identifiable {
     }
     @Published private(set) var audioOutputs: [SystemAudioOutput] = []
     @Published private(set) var audioOutputStatus = ""
+    private var routeMonitor: Task<Void, Never>?
+    private var monitoredConnection: UInt64 = 0
+    private var activePath: UInt16?
     private var hardwarePoll: Task<Void, Never>?
     private var pending:[(String,UInt8,String?)]=[]
     private let storage=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MacCEC")
@@ -76,7 +79,38 @@ struct TestRecord: Codable, Identifiable {
     }
     private func pollAudioIfConfigured() {
         if routesAudio { pollHardware(checkConnections: false) }
-        else { setAudioOutputStatus("") }
+        else { monitorRoute(0); setAudioOutputStatus("") }
+    }
+    // The Mac need not receive its own Active Source announcement. Remember
+    // the TV's routing broadcasts between power checks, even during discovery.
+    private func monitorRoute(_ bus: UInt64) {
+        guard bus != monitoredConnection || routeMonitor == nil else { return }
+        routeMonitor?.cancel()
+        routeMonitor = nil
+        monitoredConnection = bus
+        activePath = nil
+        guard bus != 0 else { return }
+        routeMonitor = Task.detached(priority: .utility) { [weak self] in
+            do {
+                let io = try NativeCEC(connectionID: bus)
+                var previous = try TVRemoteSnapshot.read(io)?.frame
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                    guard let frame = try TVRemoteSnapshot.read(io)?.frame, frame != previous else { continue }
+                    previous = frame
+                    guard let path = CECSession.routingPath(frame) else { continue }
+                    await MainActor.run { [weak self] in
+                        guard let self, !Task.isCancelled, self.activePath != path else { return }
+                        self.activePath = path
+                        self.pollAudioIfConfigured()
+                    }
+                }
+            } catch {
+                await MainActor.run { [weak self] in
+                    if !Task.isCancelled { self?.routeMonitor = nil }
+                }
+            }
+        }
     }
     func pollHardware(checkConnections: Bool = true) {
         guard !busy, hardwarePoll == nil else { return }
@@ -92,13 +126,16 @@ struct TestRecord: Codable, Identifiable {
                 }
             }
             guard routesAudio else { return }
-            var tvIsOn = false
+            monitorRoute(connection)
+            var showingMac = false
             if connection != 0,
-               case .success(let response) = await call(["powerStatus", String(connection), "0"], timeout: 7) {
-                tvIsOn = response.tvIsOn
+               case .success(let response) = await call(["audioRoute", String(connection)], timeout: 7) {
+                guard !busy, routesAudio else { return }
+                showingMac = response.showsMac(lastPath: activePath)
+                activePath = response.tvIsOn ? (response.activePath ?? activePath) : nil
             }
             guard !busy else { return }
-            let outputID = tvIsOn ? tvOnOutput : fallbackOutput
+            let outputID = showingMac ? tvOnOutput : fallbackOutput
             guard !outputID.isEmpty else { setAudioOutputStatus(""); return }
             guard let output = SystemAudioOutput.available().first(where: { $0.id == outputID }) else {
                 setAudioOutputStatus(L("Selected audio output is unavailable"))
@@ -134,6 +171,7 @@ struct TestRecord: Codable, Identifiable {
         }
     }
     private func scanCurrent() async {
+        if routesAudio { monitorRoute(connection) }
         status=L("Looking for TVs, players, and audio systems…")
         switch await call(["discover",String(connection)],timeout:45) {
         case .success(let response): devices=response.devices ?? []; normalizeTargets(); status=devices.isEmpty ? L("No TV found. Check your TV’s HDMI-CEC settings.") : L("Connected · HDMI-CEC"); error=false
