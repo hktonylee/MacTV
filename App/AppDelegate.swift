@@ -9,7 +9,9 @@ import SwiftUI
     private var keyboardMonitor: Any?
     private var refreshTimer: Timer?
     private var tvRemoteTimer: Timer?
-    private let tvRemote = TVRemoteBridge()
+    private lazy var tvRemote = TVRemoteBridge { [weak self] message in self?.showProfileBubble(message) }
+    private var profileBubble: NSPanel?
+    private var dismissProfileBubble: Task<Void, Never>?
     private var workspaceObserver: NSObjectProtocol?
     private lazy var volumeKeys = SystemVolumeBridge(ready: { [weak self] in
         guard let self else { return false }
@@ -67,6 +69,43 @@ import SwiftUI
         model.refresh()
         if CommandLine.arguments.contains("--show") { DispatchQueue.main.async { self.show() } }
     }
+    private func showProfileBubble(_ message: String) {
+        guard let screen = NSScreen.main else { return }
+        let panel = profileBubble ?? NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                             backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+
+        let label = NSTextField(labelWithString: message)
+        label.font = .systemFont(ofSize: 18, weight: .semibold)
+        let size = label.fittingSize
+        let bubble = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: size.width + 40, height: size.height + 24))
+        bubble.material = .hudWindow
+        bubble.state = .active
+        bubble.wantsLayer = true
+        bubble.layer?.cornerRadius = 14
+        bubble.layer?.masksToBounds = true
+        label.frame = NSRect(x: 20, y: 12, width: size.width, height: size.height)
+        bubble.addSubview(label)
+        panel.contentView = bubble
+        panel.setContentSize(bubble.frame.size)
+        panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - panel.frame.width / 2,
+                                    y: screen.visibleFrame.minY + 48))
+        panel.orderFrontRegardless()
+        profileBubble = panel
+
+        dismissProfileBubble?.cancel()
+        dismissProfileBubble = Task { [weak panel] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            panel?.orderOut(nil)
+        }
+    }
+
     @objc func toggle() {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu(); return }
         if popover.isShown { popover.performClose(nil) } else { show() }

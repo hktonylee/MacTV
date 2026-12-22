@@ -270,7 +270,6 @@
 
 "Left: previous track. Right: next track. Up/down: Mac output volume. HDMI output usually does not support software volume; use the TV volume keys." = "左：上一首；右：下一首；上/下：Mac 輸出音量。HDMI 輸出通常不支援軟體音量，請用電視音量鍵。";
 
-"Control Mode" = "控制模式";
 
 "Media Controls" = "媒體控制";
 
@@ -306,7 +305,6 @@
 
 "Level %@" = "第 %@ 檔";
 
-"Arrows move. Tap OK to click; hold and release to right-click. Back cancels." = "方向鍵移動；確認鍵輕按按一下，長按後放開右擊；返回鍵取消。";
 
 "Context menu requested" = "已要求右鍵選單";
 
@@ -316,10 +314,67 @@
 
 "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels." = "左右切歌，上下切換 App，確認鍵播放或暫停，返回鍵取消。";
 
-"Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels." = "左右傳送方向鍵，由前景播放器切歌或調整進度；上下切換 App，確認鍵播放或暫停，返回鍵取消。";
 "Audio Output When TV Shows This Mac" = "電視顯示此 Mac 時的音訊輸出";
 "Audio Output Otherwise" = "其他情況的音訊輸出";
 "Keep Current Output" = "保留目前的輸出";
 "Unavailable Output" = "輸出裝置無法使用";
 "Selected audio output is unavailable" = "選取的音訊輸出裝置無法使用";
 "Could not switch audio output" = "無法切換音訊輸出";
+
+"Active Profile" = "使用中的設定檔";
+
+"Edit Remote Bindings…" = "編輯遙控器按鍵配置…";
+
+"Remote Bindings" = "遙控器按鍵配置";
+
+"Edit Profile" = "編輯設定檔";
+
+"Press a button on your TV remote…" = "請按一下電視遙控器的按鍵…";
+
+"Cancel Recording" = "取消擷取";
+
+"Select a button or record it." = "選擇按鍵或直接擷取。";
+
+"Connect via HDMI-CEC to record." = "請透過 HDMI-CEC 連線以擷取按鍵。";
+
+"Record Button" = "擷取按鍵";
+
+"Press" = "短按";
+
+"Hold" = "長按";
+
+"Close this editor to try your bindings. Hold actions require a release from the TV." = "關閉編輯器後即可試用按鍵配置。長按動作需要電視傳送放開訊號。";
+
+"Done" = "完成";
+
+"No Action" = "不執行動作";
+
+"Switch Profile" = "切換設定檔";
+
+"Send Left Arrow" = "傳送向左鍵";
+
+"Send Right Arrow" = "傳送向右鍵";
+
+"Switch to Previous App" = "切換到上一個 App";
+
+"Switch to Next App" = "切換到下一個 App";
+
+"Send Escape" = "傳送 Esc 鍵";
+
+"Play / Pause" = "播放／暫停";
+
+"Move Pointer Up" = "向上移動指標";
+
+"Move Pointer Down" = "向下移動指標";
+
+"Move Pointer Left" = "向左移動指標";
+
+"Move Pointer Right" = "向右移動指標";
+
+"Left Click" = "按一下左鍵";
+
+"Right Click" = "按一下右鍵";
+
+"Remote profile: %@" = "遙控器設定檔：%@";
+
+"No release received for %@. Try a Press binding." = "未收到「%@」的放開訊號。請試用短按配置。";

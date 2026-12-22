@@ -270,7 +270,6 @@
 
 "Left: previous track. Right: next track. Up/down: Mac output volume. HDMI output usually does not support software volume; use the TV volume keys." = "Left: previous track. Right: next track. Up/down: Mac output volume. HDMI output usually does not support software volume; use the TV volume keys.";
 
-"Control Mode" = "Control Mode";
 
 "Media Controls" = "Media Controls";
 
@@ -306,7 +305,6 @@
 
 "Level %@" = "Level %@";
 
-"Arrows move. Tap OK to click; hold and release to right-click. Back cancels." = "Arrows move. Tap OK to click; hold and release to right-click. Back cancels.";
 
 "Context menu requested" = "Context menu requested";
 
@@ -316,10 +314,67 @@
 
 "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels." = "Left/right change tracks. Up/down switch apps. OK plays or pauses. Back cancels.";
 
-"Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels." = "Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels.";
 "Audio Output When TV Shows This Mac" = "Audio Output When TV Shows This Mac";
 "Audio Output Otherwise" = "Audio Output Otherwise";
 "Keep Current Output" = "Keep Current Output";
 "Unavailable Output" = "Unavailable Output";
 "Selected audio output is unavailable" = "Selected audio output is unavailable";
 "Could not switch audio output" = "Could not switch audio output";
+
+"Active Profile" = "Active Profile";
+
+"Edit Remote Bindings…" = "Edit Remote Bindings…";
+
+"Remote Bindings" = "Remote Bindings";
+
+"Edit Profile" = "Edit Profile";
+
+"Press a button on your TV remote…" = "Press a button on your TV remote…";
+
+"Cancel Recording" = "Cancel Recording";
+
+"Select a button or record it." = "Select a button or record it.";
+
+"Connect via HDMI-CEC to record." = "Connect via HDMI-CEC to record.";
+
+"Record Button" = "Record Button";
+
+"Press" = "Press";
+
+"Hold" = "Hold";
+
+"Close this editor to try your bindings. Hold actions require a release from the TV." = "Close this editor to try your bindings. Hold actions require a release from the TV.";
+
+"Done" = "Done";
+
+"No Action" = "No Action";
+
+"Switch Profile" = "Switch Profile";
+
+"Send Left Arrow" = "Send Left Arrow";
+
+"Send Right Arrow" = "Send Right Arrow";
+
+"Switch to Previous App" = "Switch to Previous App";
+
+"Switch to Next App" = "Switch to Next App";
+
+"Send Escape" = "Send Escape";
+
+"Play / Pause" = "Play / Pause";
+
+"Move Pointer Up" = "Move Pointer Up";
+
+"Move Pointer Down" = "Move Pointer Down";
+
+"Move Pointer Left" = "Move Pointer Left";
+
+"Move Pointer Right" = "Move Pointer Right";
+
+"Left Click" = "Left Click";
+
+"Right Click" = "Right Click";
+
+"Remote profile: %@" = "Remote profile: %@";
+
+"No release received for %@. Try a Press binding." = "No release received for %@. Try a Press binding.";

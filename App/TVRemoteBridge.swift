@@ -9,7 +9,10 @@ import CoreAudio
         }
     }
     @Published var mode = TVRemoteMode(rawValue: UserDefaults.standard.string(forKey: "tvRemoteMode") ?? "") ?? .media {
-        didSet { pointerMotion.stop(); confirmation.cancel(); UserDefaults.standard.set(mode.rawValue, forKey: "tvRemoteMode") }
+        didSet {
+            stopInput()
+            UserDefaults.standard.set(mode.rawValue, forKey: "tvRemoteMode")
+        }
     }
     @Published var pointerSpeedLevel = TVPointerSpeed(level: UserDefaults.standard.object(forKey: "tvRemotePointerSpeed") == nil ? 3 : UserDefaults.standard.integer(forKey: "tvRemotePointerSpeed")).level {
         didSet {
@@ -20,13 +23,56 @@ import CoreAudio
     private var pointerSpeed: TVPointerSpeed { TVPointerSpeed(level: pointerSpeedLevel) }
     @Published var status = L("TV remote control is off")
     @Published var lastReceived = ""
+    enum Recording: Equatable {
+        case idle, listening, captured(TVRemoteAction)
+    }
+    @Published private(set) var recording = Recording.idle
+    @Published private(set) var bindings: TVRemoteBindings = {
+        guard let data = UserDefaults.standard.data(forKey: "tvRemoteBindings") else { return TVRemoteBindings() }
+        return (try? PropertyListDecoder().decode(TVRemoteBindings.self, from: data)) ?? TVRemoteBindings()
+    }()
+    var canRecord: Bool { task != nil }
+    private var editingBindings = false
     private var pointerMotion = TVPointerMotion()
-    private var confirmation = TVPointerConfirmation()
+    private var bindingPress = TVRemoteBindingPress()
     private var task: Task<Void, Never>?
     private var connection: UInt64 = 0
     private var activeConnection: UInt64 = 0
     private var paused = false
     private var generation = UUID()
+    private let onProfileSwitch: (String) -> Void
+
+    init(onProfileSwitch: @escaping (String) -> Void = { _ in }) {
+        self.onProfileSwitch = onProfileSwitch
+    }
+
+    func setBinding(_ binding: TVRemoteBinding, for button: TVRemoteAction, in mode: TVRemoteMode) {
+        var updated = bindings
+        updated[mode, button] = binding
+        guard let data = try? PropertyListEncoder().encode(updated) else { return }
+        UserDefaults.standard.set(data, forKey: "tvRemoteBindings")
+        bindings = updated
+    }
+
+    func setEditingBindings(_ editing: Bool) {
+        editingBindings = editing
+        stopInput()
+        cancelRecording()
+    }
+
+    func recordButton() {
+        guard editingBindings, canRecord else { return }
+        recording = .listening
+    }
+
+    func cancelRecording() {
+        if recording != .idle { recording = .idle }
+    }
+
+    private func stopInput() {
+        pointerMotion.stop()
+        bindingPress.cancel()
+    }
 
     func configure(connection: UInt64, paused: Bool) {
         self.connection = connection; self.paused = paused
@@ -38,7 +84,7 @@ import CoreAudio
             }
             return
         }
-        pointerMotion.stop(); confirmation.cancel()
+        stopInput(); cancelRecording()
         task?.cancel(); task = nil; activeConnection = desired
         generation = UUID()
         guard desired != 0 else {
@@ -68,71 +114,75 @@ import CoreAudio
     }
     private func failed(_ message: String, token: UUID) {
         guard token == generation else { return }
-        pointerMotion.stop(); confirmation.cancel()
+        stopInput(); cancelRecording()
         status = message; task = nil
     }
     private func poll(_ input: TVRemoteInput?, valid: Bool, token: UUID) {
         guard enabled, token == generation else { return }
-        guard valid else { pointerMotion.stop(); confirmation.cancel(); return }
+        let time = ProcessInfo.processInfo.systemUptime
+        // Empty or torn snapshots can occur between a press and its release.
+        if let button = bindingPress.expire(time: time) {
+            status = L("No release received for %@. Try a Press binding.", button.buttonTitle)
+        }
+        guard valid else { pointerMotion.stop(); return }
         if let input {
             switch input {
             case .release:
                 pointerMotion.stop()
-                if mode == .mouse, let click = confirmation.release(time: ProcessInfo.processInfo.systemUptime) {
-                    performPointer(.togglePlayPause, rightClick: click == .right)
-                } else { confirmation.cancel() }
-            case .press(let action): receive(action, token: token)
+                if let action = bindingPress.release(time: time) { perform(action, time: time, continuous: false) }
+            case .press(let button):
+                receive(button, time: time)
             }
         }
-        guard mode == .mouse else { pointerMotion.stop(); return }
-        if let movement = pointerMotion.step(time: ProcessInfo.processInfo.systemUptime) {
+        if let movement = pointerMotion.step(time: time) {
             performPointer(movement.direction, distance: movement.distance * pointerSpeed.multiplier)
         }
     }
 
-    private func receive(_ received: TVRemoteAction, token: UUID) {
-        guard enabled, token == generation else { return }
-        let titles: [TVRemoteAction: String] = [.play: L("Play"), .pause: L("Pause"), .stop: L("Stop"),
-            .togglePlayPause: L("Select"), .next: L("Next track"), .previous: L("Previous track"),
-            .volumeUp: L("Volume Up"), .volumeDown: L("Volume Down"), .mute: L("Mute"),
-            .back: L("Back"), .up: L("Up"), .down: L("Down"), .left: L("Left"), .right: L("Right")]
-        lastReceived = L("TV remote button received: %@", titles[received] ?? received.rawValue)
-        if received != .togglePlayPause { confirmation.cancel() }
-        if received == .back {
-            pointerMotion.stop()
-            postKeyboard(key: 53)
-            return
-        }
-        if mode == .mouse, received.pointerOffset != nil || received == .togglePlayPause {
-            if received.pointerOffset != nil {
-                pointerMotion.press(received, time: ProcessInfo.processInfo.systemUptime)
-                performPointer(received, distance: pointerSpeed.tapDistance)
-            } else {
-                pointerMotion.stop()
-                confirmation.press(time: ProcessInfo.processInfo.systemUptime)
-            }
+    private func receive(_ button: TVRemoteAction, time: TimeInterval) {
+        lastReceived = L("TV remote button received: %@", button.buttonTitle)
+        if editingBindings {
+            if recording == .listening { recording = .captured(button) }
             return
         }
         pointerMotion.stop()
-        guard let action = received.mediaAction(navigationEnabled: true) else { return }
+        if let action = bindingPress.press(button, binding: bindings[mode, button], time: time) {
+            perform(action, time: time, continuous: true)
+        }
+    }
+
+    private func perform(_ action: TVRemoteBindingAction, time: TimeInterval, continuous: Bool) {
+        if let direction = action.pointerDirection {
+            if continuous { pointerMotion.press(direction, time: time) }
+            performPointer(direction, distance: pointerSpeed.tapDistance)
+            return
+        }
         switch action {
+        case .none: break
+        case .switchProfile:
+            mode = mode.other
+            status = L("Remote profile: %@", mode.title)
+            onProfileSwitch(status)
+        case .click, .rightClick: performPointer(.togglePlayPause, rightClick: action == .rightClick)
+        case .back: postKeyboard(key: 53)
         case .left: postKeyboard(key: 123)
         case .right: postKeyboard(key: 124)
         case .previousApp: postKeyboard(key: 48, flags: [.maskCommand, .maskShift])
         case .nextApp: postKeyboard(key: 48, flags: .maskCommand)
         case .volumeUp, .volumeDown, .mute:
             status = Self.adjustVolume(action) ? L("Mac output volume adjusted") : L("This output does not support Mac software volume. Use the TV’s own volume control.")
-        default:
-            let commands: [TVRemoteAction: UInt32] = [.play: 0, .pause: 1, .togglePlayPause: 2, .stop: 3, .next: 4, .previous: 5]
+        case .play, .pause, .togglePlayPause, .stop, .next, .previous:
+            let commands: [TVRemoteBindingAction: UInt32] = [.play: 0, .pause: 1, .togglePlayPause: 2, .stop: 3, .next: 4, .previous: 5]
             guard let command = commands[action], let send = Self.sendCommand else {
                 status = L("Playback control is unavailable on this version of macOS"); return
             }
             status = send(command, nil) ? L("Playback command requested; response depends on the player") : L("The player did not accept the control request")
+        case .moveUp, .moveDown, .moveLeft, .moveRight: break
         }
     }
     private func performPointer(_ action: TVRemoteAction, distance: Double = 24, rightClick: Bool = false) {
         guard AXIsProcessTrusted() else {
-            pointerMotion.stop(); confirmation.cancel()
+            stopInput()
             status = L("Mouse control requires Accessibility permission. Allow it in the Keyboard section of settings.")
             return
         }
@@ -198,7 +248,7 @@ import CoreAudio
         return unsafeBitCast(function, to: SendCommand.self)
     }()
 
-    private static func adjustVolume(_ action: TVRemoteAction) -> Bool {
+    private static func adjustVolume(_ action: TVRemoteBindingAction) -> Bool {
         var property = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
             mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var device = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
@@ -218,4 +268,31 @@ import CoreAudio
         value = min(1, max(0, value + (action == .volumeUp ? 1 : -1) / 16))
         return AudioObjectSetPropertyData(device, &property, 0, nil, 4, &value) == noErr
     }
+}
+
+
+extension TVRemoteAction {
+    var buttonTitle: String {
+        switch self {
+        case .up: return L("Up")
+        case .down: return L("Down")
+        case .left: return L("Left")
+        case .right: return L("Right")
+        case .togglePlayPause: return L("Select")
+        case .back: return L("Back")
+        case .play: return L("Play")
+        case .pause: return L("Pause")
+        case .stop: return L("Stop")
+        case .next: return L("Next track")
+        case .previous: return L("Previous track")
+        case .volumeUp: return L("Volume Up")
+        case .volumeDown: return L("Volume Down")
+        case .mute: return L("Mute")
+        case .previousApp, .nextApp: return rawValue
+        }
+    }
+}
+
+extension TVRemoteMode {
+    var title: String { self == .media ? L("Media Controls") : L("Mouse Controls") }
 }

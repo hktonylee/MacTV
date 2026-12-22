@@ -2,6 +2,8 @@ import Foundation
 
 public enum TVRemoteMode: String, CaseIterable, Sendable {
     case media, mouse
+
+    var other: Self { self == .media ? .mouse : .media }
 }
 
 public enum TVRemoteAction: String, Sendable {
@@ -42,20 +44,83 @@ public struct TVPointerSpeed {
     public var tapDistance: Double { [2.0, 4.0, 6.0, 8.0, 10.0, 12.0][level - 1] }
 }
 
-public enum TVPointerClick: Equatable { case left, right }
+enum TVRemoteBindingAction: String, CaseIterable, Codable {
+    case none, switchProfile
+    case left, right, previousApp, nextApp, back
+    case play, pause, stop, togglePlayPause, next, previous, volumeUp, volumeDown, mute
+    case moveUp, moveDown, moveLeft, moveRight, click, rightClick
 
-/// A short click is delayed until release so holding OK cannot also left-click.
-public struct TVPointerConfirmation {
-    private var started: TimeInterval?
-    public init() {}
-    public mutating func press(time: TimeInterval) {
-        if started == nil { started = time }
+    var pointerDirection: TVRemoteAction? {
+        switch self {
+        case .moveUp: return .up
+        case .moveDown: return .down
+        case .moveLeft: return .left
+        case .moveRight: return .right
+        default: return nil
+        }
     }
-    public mutating func cancel() { started = nil }
-    public mutating func release(time: TimeInterval) -> TVPointerClick? {
-        defer { started = nil }
-        guard let started, time >= started, time - started < 4 else { return nil }
-        return time - started >= 0.65 ? .right : .left
+}
+
+struct TVRemoteBinding: Codable, Equatable {
+    var press: TVRemoteBindingAction
+    var hold: TVRemoteBindingAction = .none
+
+    static let buttons: [TVRemoteAction] = [
+        .up, .down, .left, .right, .togglePlayPause, .back,
+        .play, .pause, .stop, .next, .previous, .volumeUp, .volumeDown, .mute
+    ]
+
+    static func defaultBinding(for button: TVRemoteAction, in mode: TVRemoteMode) -> Self {
+        if mode == .mouse {
+            switch button {
+            case .up: return Self(press: .moveUp)
+            case .down: return Self(press: .moveDown)
+            case .left: return Self(press: .moveLeft)
+            case .right: return Self(press: .moveRight)
+            case .togglePlayPause: return Self(press: .click, hold: .rightClick)
+            default: break
+            }
+        }
+        let action = button.mediaAction(navigationEnabled: true)
+            .flatMap { TVRemoteBindingAction(rawValue: $0.rawValue) }
+        return Self(press: action ?? .none)
+    }
+}
+
+struct TVRemoteBindings: Codable {
+    private var overrides: [String: [String: TVRemoteBinding]] = [:]
+
+    subscript(mode: TVRemoteMode, button: TVRemoteAction) -> TVRemoteBinding {
+        get { overrides[mode.rawValue]?[button.rawValue] ?? TVRemoteBinding.defaultBinding(for: button, in: mode) }
+        set { overrides[mode.rawValue, default: [:]][button.rawValue] = newValue }
+    }
+}
+
+/// A press with a hold binding resolves once on release. A stalled or lost release does nothing.
+struct TVRemoteBindingPress {
+    private static let timeout: TimeInterval = 4
+    private var pending: (button: TVRemoteAction, binding: TVRemoteBinding, time: TimeInterval)?
+
+    mutating func press(_ button: TVRemoteAction, binding: TVRemoteBinding, time: TimeInterval) -> TVRemoteBindingAction? {
+        if let pending, pending.button == button, time - pending.time < Self.timeout { return nil }
+        pending = nil
+        if binding.hold == .none { return binding.press }
+        pending = (button, binding, time)
+        return nil
+    }
+
+    mutating func cancel() { pending = nil }
+
+    mutating func expire(time: TimeInterval) -> TVRemoteAction? {
+        guard let pending, time - pending.time >= Self.timeout else { return nil }
+        cancel()
+        return pending.button
+    }
+
+    mutating func release(time: TimeInterval) -> TVRemoteBindingAction? {
+        defer { cancel() }
+        guard let pending, time >= pending.time, time - pending.time < Self.timeout else { return nil }
+        return time - pending.time >= 0.65 ? pending.binding.hold : pending.binding.press
     }
 }
 

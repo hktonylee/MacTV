@@ -55,11 +55,13 @@ On 2026-09-17, tests used Developer ID–signed and Apple-notarized version 0.1.
 
 All 38 unit tests passed. All three language catalogs passed validation for 251 keys. Physical remote responsiveness and long presses still needed testing.
 
-### Control modes
+### Remote bindings
 
-Settings saves your **Control Mode** selection. **Media Controls** is the default. Left and Right control playback navigation, Up and Down switch apps, and OK toggles playback.
+In Settings → TV Remote, open **Edit Remote Bindings…**. Choose the profile to edit, click **Record Button**, and press a button on the physical remote. You can also select a button directly in the editor. Choose a **Press** action and an optional **Hold** action. Edits save immediately, and MacTV pauses its own remote actions while the editor is open.
 
-In **Mouse Controls**, a tap moves the pointer 6 points at default speed. Holding an arrow accelerates movement. Release OK for a left click or hold it for at least 0.65 seconds before releasing for a right click. These controls suppress track changes and playback toggles. Dedicated media buttons still control playback.
+The Media and Mouse profiles start with their original mappings. For example, Right sends the right arrow key in Media and moves the pointer in Mouse. In Mouse, release OK before 0.65 seconds for a left click or hold it for at least 0.65 seconds before releasing for a right click. When you add a Hold action, MacTV waits for the TV to report the release before running either action.
+
+To switch from the remote, assign **Switch Profile** to a button in each profile, then close the editor. MacTV briefly shows the new profile on screen without taking keyboard focus. If your TV does not send a release for the button, assign Switch Profile to **Press**. You can also change the active profile in Settings. Switching apps leaves the active profile selected.
 
 Mouse control uses existing Accessibility permission and keeps the pointer within active displays. Continuous motion starts after 160 ms, updates about every 20 ms, and accelerates from 90 to 900 points per second over 1.2 seconds. Release, mode changes, disabling the feature, connection pauses, read errors, and permission loss stop movement. The hardware buffer cannot distinguish repeated identical frames, so continuous motion stops after 4 seconds. Release and press again to continue. A main thread stall over 200 ms also stops movement to prevent jumps. Test in an empty area first because macOS may also send arrow keys or Return.
 
@@ -67,7 +69,7 @@ During menu button testing, the TV recorded three KEY_COMPOSE events and one KEY
 
 ### Settings and long presses
 
-Settings groups common options under TV and Audio, Keyboard, and TV Remote. Each mode has a one-line description. Permission controls appear when needed. Expand Connection Help for compatibility notes, rescanning, live status, queries, and communication logs.
+Settings groups common options under TV and Audio, Keyboard, and TV Remote. Permission controls appear when needed. Expand Connection Help for compatibility notes, rescanning, live status, queries, and communication logs.
 
 On 2026-09-17, a user held Right for about 3 seconds, released it, then tapped Left. The Mac captured `04:44:04` → `04:45` and `04:44:03` → `04:45`. The TV forwarded releases. No distinct frames appeared during the hold.
 
@@ -75,7 +77,7 @@ In 0.1.2 (8), `input keyevent --longpress 22` on the TV moved the Mac pointer ov
 
 ### Pointer speed
 
-Mouse mode saves one of six speed levels, defaulting to level 3. Continuous movement multipliers are 0.35, 0.6, 1, 1.4, 1.9, and 2.5. Tap distances are 2, 4, 6, 8, 10, and 12 points respectively. Changing speed stops motion and preserves the acceleration curve and stop conditions. Back sends Esc. Hold and release OK to right-click. Dragging and scrolling are unavailable.
+Pointer movement uses one of six speed levels, defaulting to level 3. Continuous movement multipliers are 0.35, 0.6, 1, 1.4, 1.9, and 2.5. Tap distances are 2, 4, 6, 8, 10, and 12 points respectively. Changing speed stops motion and preserves the acceleration curve and stop conditions. The default button maps send Esc on Back and right-click on hold and release of OK in Mouse.
 
 ### OK and Back
 
