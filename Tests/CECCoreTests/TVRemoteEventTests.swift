@@ -147,22 +147,77 @@ extension TVRemoteEventTests {
 }
 
 extension TVRemoteEventTests {
-    func testConfirmationOnlyClicksOnReleaseAndNeverClicksTwice() {
-        var confirm = TVPointerConfirmation()
-        XCTAssertNil(confirm.release(time: 0))
-        confirm.press(time: 1)
-        XCTAssertEqual(confirm.release(time: 1.2), .left)
-        XCTAssertNil(confirm.release(time: 1.3))
-        confirm.press(time: 2)
-        confirm.press(time: 2.5) // repeat does not restart the hold
-        XCTAssertEqual(confirm.release(time: 2.8), .right)
-        XCTAssertNil(confirm.release(time: 2.9))
-        confirm.press(time: 3)
-        confirm.cancel()
-        XCTAssertNil(confirm.release(time: 3.1))
-        confirm.press(time: 4)
-        XCTAssertNil(confirm.release(time: 8)) // stale release must not click
+    func testDefaultBindingsPreserveBothProfiles() {
+        let bindings = TVRemoteBindings()
+        let expected: [(TVRemoteAction, TVRemoteBindingAction, TVRemoteBindingAction)] = [
+            (.up, .previousApp, .moveUp), (.down, .nextApp, .moveDown),
+            (.left, .left, .moveLeft), (.right, .right, .moveRight),
+            (.togglePlayPause, .togglePlayPause, .click), (.back, .back, .back),
+            (.play, .play, .play), (.pause, .pause, .pause), (.stop, .stop, .stop),
+            (.next, .next, .next), (.previous, .previous, .previous),
+            (.volumeUp, .volumeUp, .volumeUp), (.volumeDown, .volumeDown, .volumeDown), (.mute, .mute, .mute)
+        ]
+        XCTAssertEqual(TVRemoteBinding.buttons, expected.map { $0.0 })
+        for (button, media, mouse) in expected {
+            XCTAssertEqual(bindings[.media, button], TVRemoteBinding(press: media))
+            let hold: TVRemoteBindingAction = button == .togglePlayPause ? .rightClick : .none
+            XCTAssertEqual(bindings[.mouse, button], TVRemoteBinding(press: mouse, hold: hold))
+        }
+        XCTAssertEqual(TVRemoteBindingAction.moveUp.pointerDirection, .up)
+        XCTAssertEqual(TVRemoteBindingAction.moveDown.pointerDirection, .down)
+        XCTAssertEqual(TVRemoteBindingAction.moveLeft.pointerDirection, .left)
+        XCTAssertEqual(TVRemoteBindingAction.moveRight.pointerDirection, .right)
+        XCTAssertNil(TVRemoteBindingAction.left.pointerDirection)
     }
+
+    func testSavedOverridesPreserveNoActionAndStayWithinProfile() throws {
+        var bindings = TVRemoteBindings()
+        bindings[.media, .back] = TVRemoteBinding(press: .none, hold: .switchProfile)
+        bindings[.mouse, .up] = TVRemoteBinding(press: .switchProfile)
+        let data = try PropertyListEncoder().encode(bindings)
+        let restored = try PropertyListDecoder().decode(TVRemoteBindings.self, from: data)
+        XCTAssertEqual(restored[.media, .back], TVRemoteBinding(press: .none, hold: .switchProfile))
+        XCTAssertEqual(restored[.mouse, .back], TVRemoteBinding(press: .back))
+        XCTAssertEqual(restored[.mouse, .up], TVRemoteBinding(press: .switchProfile))
+        XCTAssertEqual(restored[.media, .up], TVRemoteBinding(press: .previousApp))
+        XCTAssertEqual(TVRemoteMode.media.other, .mouse)
+        XCTAssertEqual(TVRemoteMode.mouse.other, .media)
+    }
+
+    func testPressOnlyBindingDispatchesImmediately() {
+        var input = TVRemoteBindingPress()
+        XCTAssertEqual(input.press(.back, binding: TVRemoteBinding(press: .switchProfile), time: 0), .switchProfile)
+        XCTAssertNil(input.release(time: 0.1))
+    }
+
+    func testHoldBindingResolvesOnlyOnceOnRelease() {
+        var input = TVRemoteBindingPress()
+        let binding = TVRemoteBinding(press: .click, hold: .rightClick)
+        XCTAssertNil(input.release(time: 0))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 0))
+        XCTAssertEqual(input.release(time: 0.64), .click)
+        XCTAssertNil(input.release(time: 0.65))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 0))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 0.5))
+        XCTAssertEqual(input.release(time: 0.65), .rightClick)
+        XCTAssertNil(input.release(time: 0.7))
+    }
+
+    func testPendingHoldCancelsOnNewButtonOrInvalidRelease() {
+        var input = TVRemoteBindingPress()
+        let binding = TVRemoteBinding(press: .click, hold: .rightClick)
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 1))
+        XCTAssertEqual(input.press(.up, binding: TVRemoteBinding(press: .moveUp), time: 1.1), .moveUp)
+        XCTAssertNil(input.release(time: 1.2))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 2))
+        input.cancel()
+        XCTAssertNil(input.release(time: 2.1))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 3))
+        XCTAssertNil(input.release(time: 2.9))
+        XCTAssertNil(input.press(.togglePlayPause, binding: binding, time: 4))
+        XCTAssertNil(input.release(time: 8))
+    }
+
     func testBackDecodeOnlyFromTVToThisMac() {
         var decoder = TVRemoteDecoder()
         _ = decoder.consumeInput(frame: [4], localAddress: 4, time: 0)

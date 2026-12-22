@@ -173,6 +173,7 @@ struct SettingsView: View {
     @ObservedObject var tvRemote: TVRemoteBridge
     @ObservedObject var model: RemoteController
     @ObservedObject var volumeKeys: SystemVolumeBridge
+    @State private var showRemoteBindings = false
     @AppStorage("largeText") var largeText = false
     init(model: RemoteController, volumeKeys: SystemVolumeBridge, tvRemote: TVRemoteBridge) {
         self.model = model; self.volumeKeys = volumeKeys; self.tvRemote = tvRemote
@@ -215,26 +216,22 @@ struct SettingsView: View {
             Section(L("TV Remote")) {
                 Toggle(L("Control Mac with the TV remote"), isOn: $tvRemote.enabled)
                 if tvRemote.enabled {
-                    Picker(L("Control Mode"), selection: $tvRemote.mode) {
-                        Text(L("Media Controls")).tag(TVRemoteMode.media)
-                        Text(L("Mouse Controls")).tag(TVRemoteMode.mouse)
-                    }.pickerStyle(.segmented)
-                    Text(tvRemote.mode == .media
-                         ? L("Left/right send arrow keys to the foreground player to change tracks or seek. Up/down switch apps. OK plays or pauses. Back cancels.")
-                         : L("Arrows move. Tap OK to click; hold and release to right-click. Back cancels."))
-                        .font(.callout).foregroundStyle(.secondary)
-                    if tvRemote.mode == .mouse {
-                        HStack(spacing: 12) {
-                            Text(L("Pointer Speed"))
-                            Slider(value: Binding(get: { Double(tvRemote.pointerSpeedLevel) },
-                                                  set: { tvRemote.pointerSpeedLevel = Int($0) }),
-                                   in: 1...6, step: 1)
-                                .accessibilityLabel(L("Pointer Speed"))
-                                .accessibilityValue(L("Level %@", String(tvRemote.pointerSpeedLevel)))
-                            Text("\(tvRemote.pointerSpeedLevel) / 6")
-                                .monospacedDigit().foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                        }
+                    Picker(L("Active Profile"), selection: $tvRemote.mode) {
+                        ForEach(TVRemoteMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Button { showRemoteBindings = true } label: {
+                        Label(L("Edit Remote Bindings…"), systemImage: "button.programmable")
+                    }
+                    HStack(spacing: 12) {
+                        Text(L("Pointer Speed"))
+                        Slider(value: Binding(get: { Double(tvRemote.pointerSpeedLevel) },
+                                              set: { tvRemote.pointerSpeedLevel = Int($0) }),
+                               in: 1...6, step: 1)
+                            .accessibilityLabel(L("Pointer Speed"))
+                            .accessibilityValue(L("Level %@", String(tvRemote.pointerSpeedLevel)))
+                        Text("\(tvRemote.pointerSpeedLevel) / 6")
+                            .monospacedDigit().foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
                     if !AXIsProcessTrusted() {
                         Button(L("Allow Accessibility…")) { volumeKeys.requestPermission() }
@@ -272,6 +269,114 @@ struct SettingsView: View {
                 }
             }
         }.formStyle(.grouped).font(.system(size: largeText ? 17 : 13)).frame(minWidth: 480, minHeight: 460)
+        .sheet(isPresented: $showRemoteBindings) {
+            RemoteBindingsView(tvRemote: tvRemote, profile: tvRemote.mode)
+        }
+    }
+}
+
+private struct RemoteBindingsView: View {
+    @ObservedObject var tvRemote: TVRemoteBridge
+    @State var profile: TVRemoteMode
+    @State private var button = TVRemoteAction.togglePlayPause
+    @Environment(\.dismiss) private var dismiss
+
+    private var listening: Bool { tvRemote.recording == .listening }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(L("Remote Bindings")).font(.title2.weight(.semibold))
+                Spacer()
+                Button(L("Done")) { dismiss() }
+            }
+            Picker(L("Edit Profile"), selection: $profile) {
+                ForEach(TVRemoteMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).disabled(listening)
+
+            HStack {
+                if listening {
+                    Text(L("Press a button on your TV remote…"))
+                    Spacer()
+                    Button(L("Cancel Recording")) { tvRemote.cancelRecording() }
+                } else {
+                    Text(tvRemote.canRecord ? L("Select a button or record it.") : L("Connect via HDMI-CEC to record."))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Record Button")) { tvRemote.recordButton() }
+                        .buttonStyle(.borderedProminent).disabled(!tvRemote.canRecord)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(TVRemoteBinding.buttons, id: \.self) { key in
+                    Button { button = key } label: {
+                        Text(key.buttonTitle)
+                            .fontWeight(button == key ? .semibold : .regular)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(button == key ? Color.accentColor.opacity(0.19) : Color.primary.opacity(0.06),
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(button == key ? .isSelected : [])
+                }
+            }.disabled(listening)
+
+            Divider()
+            VStack(alignment: .leading, spacing: 9) {
+                actionPicker(L("Press"), action: \.press)
+                actionPicker(L("Hold"), action: \.hold)
+                Text(L("Hold actions run on release. Assign Switch Profile in both profiles to switch back and forth."))
+                    .font(.callout).foregroundStyle(.secondary)
+            }.disabled(listening)
+        }
+        .padding(24)
+        .frame(width: 510)
+        .onAppear { tvRemote.setEditingBindings(true) }
+        .onDisappear { tvRemote.setEditingBindings(false) }
+        .onChange(of: tvRemote.recording) { _, recording in
+            if case .captured(let key) = recording { button = key }
+        }
+    }
+
+    private func actionPicker(_ title: String, action: WritableKeyPath<TVRemoteBinding, TVRemoteBindingAction>) -> some View {
+        Picker(title, selection: Binding(get: { tvRemote.bindings[profile, button][keyPath: action] },
+                                         set: { value in
+                                             var binding = tvRemote.bindings[profile, button]
+                                             binding[keyPath: action] = value
+                                             tvRemote.setBinding(binding, for: button, in: profile)
+                                         })) {
+            ForEach(TVRemoteBindingAction.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+}
+
+private extension TVRemoteBindingAction {
+    var title: String {
+        switch self {
+        case .none: return L("No Action")
+        case .switchProfile: return L("Switch Profile")
+        case .left: return L("Send Left Arrow")
+        case .right: return L("Send Right Arrow")
+        case .previousApp: return L("Switch to Previous App")
+        case .nextApp: return L("Switch to Next App")
+        case .back: return L("Send Escape")
+        case .play: return L("Play")
+        case .pause: return L("Pause")
+        case .stop: return L("Stop")
+        case .togglePlayPause: return L("Play / Pause")
+        case .next: return L("Next track")
+        case .previous: return L("Previous track")
+        case .volumeUp: return L("Volume Up")
+        case .volumeDown: return L("Volume Down")
+        case .mute: return L("Mute")
+        case .moveUp: return L("Move Pointer Up")
+        case .moveDown: return L("Move Pointer Down")
+        case .moveLeft: return L("Move Pointer Left")
+        case .moveRight: return L("Move Pointer Right")
+        case .click: return L("Left Click")
+        case .rightClick: return L("Right Click")
+        }
     }
 }
 
