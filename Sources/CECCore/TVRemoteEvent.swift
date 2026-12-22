@@ -98,10 +98,11 @@ struct TVRemoteBindings: Codable {
 
 /// A press with a hold binding resolves once on release. A stalled or lost release does nothing.
 struct TVRemoteBindingPress {
+    private static let timeout: TimeInterval = 4
     private var pending: (button: TVRemoteAction, binding: TVRemoteBinding, time: TimeInterval)?
 
     mutating func press(_ button: TVRemoteAction, binding: TVRemoteBinding, time: TimeInterval) -> TVRemoteBindingAction? {
-        if let pending, pending.button == button, time - pending.time < 4 { return nil }
+        if let pending, pending.button == button, time - pending.time < Self.timeout { return nil }
         pending = nil
         if binding.hold == .none { return binding.press }
         pending = (button, binding, time)
@@ -110,9 +111,15 @@ struct TVRemoteBindingPress {
 
     mutating func cancel() { pending = nil }
 
+    mutating func expire(time: TimeInterval) -> TVRemoteAction? {
+        guard let pending, time - pending.time >= Self.timeout else { return nil }
+        cancel()
+        return pending.button
+    }
+
     mutating func release(time: TimeInterval) -> TVRemoteBindingAction? {
         defer { cancel() }
-        guard let pending, time >= pending.time, time - pending.time < 4 else { return nil }
+        guard let pending, time >= pending.time, time - pending.time < Self.timeout else { return nil }
         return time - pending.time >= 0.65 ? pending.binding.hold : pending.binding.press
     }
 }

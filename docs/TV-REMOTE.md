@@ -61,7 +61,7 @@ In Settings → TV Remote, open **Edit Remote Bindings…**. Choose the profile 
 
 The Media and Mouse profiles start with their original mappings. For example, Right sends the right arrow key in Media and moves the pointer in Mouse. In Mouse, release OK before 0.65 seconds for a left click or hold it for at least 0.65 seconds before releasing for a right click. When you add a Hold action, MacTV waits for the TV to report the release before running either action.
 
-To switch from the remote, assign **Switch Profile** to a button in each profile. You can also change the active profile in Settings. Switching apps leaves the active profile selected.
+To switch from the remote, assign **Switch Profile** to a button in each profile, then close the editor. MacTV briefly shows the new profile on screen without taking keyboard focus. If your TV does not send a release for the button, assign Switch Profile to **Press**. You can also change the active profile in Settings. Switching apps leaves the active profile selected.
 
 Mouse control uses existing Accessibility permission and keeps the pointer within active displays. Continuous motion starts after 160 ms, updates about every 20 ms, and accelerates from 90 to 900 points per second over 1.2 seconds. Release, mode changes, disabling the feature, connection pauses, read errors, and permission loss stop movement. The hardware buffer cannot distinguish repeated identical frames, so continuous motion stops after 4 seconds. Release and press again to continue. A main thread stall over 200 ms also stops movement to prevent jumps. Test in an empty area first because macOS may also send arrow keys or Return.
 

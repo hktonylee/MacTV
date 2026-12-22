@@ -326,7 +326,7 @@ private struct RemoteBindingsView: View {
             VStack(alignment: .leading, spacing: 9) {
                 actionPicker(L("Press"), action: \.press)
                 actionPicker(L("Hold"), action: \.hold)
-                Text(L("Hold actions run on release. Assign Switch Profile in both profiles to switch back and forth."))
+                Text(L("Close this editor to try your bindings. Hold actions require a release from the TV."))
                     .font(.callout).foregroundStyle(.secondary)
             }.disabled(listening)
         }

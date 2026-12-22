@@ -343,7 +343,7 @@
 
 "Hold" = "長按";
 
-"Hold actions run on release. Assign Switch Profile in both profiles to switch back and forth." = "長按動作會在放開時執行。請在兩個設定檔都指派「切換設定檔」，即可來回切換。";
+"Close this editor to try your bindings. Hold actions require a release from the TV." = "關閉編輯器後即可試用按鍵配置。長按動作需要電視傳送放開訊號。";
 
 "Done" = "完成";
 
@@ -376,3 +376,5 @@
 "Right Click" = "按一下右鍵";
 
 "Remote profile: %@" = "遙控器設定檔：%@";
+
+"No release received for %@. Try a Press binding." = "未收到「%@」的放開訊號。請試用短按配置。";

@@ -40,6 +40,11 @@ import CoreAudio
     private var activeConnection: UInt64 = 0
     private var paused = false
     private var generation = UUID()
+    private let onProfileSwitch: (String) -> Void
+
+    init(onProfileSwitch: @escaping (String) -> Void = { _ in }) {
+        self.onProfileSwitch = onProfileSwitch
+    }
 
     func setBinding(_ binding: TVRemoteBinding, for button: TVRemoteAction, in mode: TVRemoteMode) {
         var updated = bindings
@@ -114,8 +119,12 @@ import CoreAudio
     }
     private func poll(_ input: TVRemoteInput?, valid: Bool, token: UUID) {
         guard enabled, token == generation else { return }
-        guard valid else { stopInput(); return }
         let time = ProcessInfo.processInfo.systemUptime
+        // Empty or torn snapshots can occur between a press and its release.
+        if let button = bindingPress.expire(time: time) {
+            status = L("No release received for %@. Try a Press binding.", button.buttonTitle)
+        }
+        guard valid else { pointerMotion.stop(); return }
         if let input {
             switch input {
             case .release:
@@ -153,6 +162,7 @@ import CoreAudio
         case .switchProfile:
             mode = mode.other
             status = L("Remote profile: %@", mode.title)
+            onProfileSwitch(status)
         case .click, .rightClick: performPointer(.togglePlayPause, rightClick: action == .rightClick)
         case .back: postKeyboard(key: 53)
         case .left: postKeyboard(key: 123)

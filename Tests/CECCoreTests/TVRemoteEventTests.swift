@@ -218,6 +218,43 @@ extension TVRemoteEventTests {
         XCTAssertNil(input.release(time: 8))
     }
 
+    func testBackHoldCanSwitchProfilesAcrossEmptySnapshots() throws {
+        let io = RXRegisters()
+        var decoder = TVRemoteDecoder()
+        var input = TVRemoteBindingPress()
+        let back = TVRemoteBinding(press: .back, hold: .switchProfile)
+        let initial = try XCTUnwrap(TVRemoteSnapshot.read(io))
+        XCTAssertNil(decoder.consumeInput(frame: initial.frame, localAddress: initial.address, time: 0))
+        io.frame = [4, 0x44, 0x0d]
+        let press = try XCTUnwrap(TVRemoteSnapshot.read(io))
+        XCTAssertEqual(decoder.consumeInput(frame: press.frame, localAddress: press.address, time: 1), .press(.back))
+        XCTAssertNil(input.press(.back, binding: back, time: 1))
+
+        io.info = 0x02
+        XCTAssertNil(try TVRemoteSnapshot.read(io))
+        XCTAssertNil(input.expire(time: 1.8))
+
+        io.info = 0x81
+        io.frame = [4, 0x45]
+        let release = try XCTUnwrap(TVRemoteSnapshot.read(io))
+        XCTAssertEqual(decoder.consumeInput(frame: release.frame, localAddress: release.address, time: 1.9), .release)
+        XCTAssertEqual(input.release(time: 1.9), .switchProfile)
+        XCTAssertNil(input.release(time: 2))
+    }
+
+    func testMissingReleaseExpiresOnceWithoutExecutingEitherAction() {
+        var input = TVRemoteBindingPress()
+        let back = TVRemoteBinding(press: .back, hold: .switchProfile)
+        XCTAssertNil(input.expire(time: 0))
+        XCTAssertNil(input.press(.back, binding: back, time: 1))
+        XCTAssertNil(input.expire(time: 4.99))
+        XCTAssertEqual(input.expire(time: 5), .back)
+        XCTAssertNil(input.expire(time: 5.1))
+        XCTAssertNil(input.release(time: 5.2))
+        XCTAssertNil(input.press(.back, binding: back, time: 6))
+        XCTAssertEqual(input.release(time: 6.2), .back)
+    }
+
     func testBackDecodeOnlyFromTVToThisMac() {
         var decoder = TVRemoteDecoder()
         _ = decoder.consumeInput(frame: [4], localAddress: 4, time: 0)

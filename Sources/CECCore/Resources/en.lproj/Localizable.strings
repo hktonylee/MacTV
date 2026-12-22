@@ -343,7 +343,7 @@
 
 "Hold" = "Hold";
 
-"Hold actions run on release. Assign Switch Profile in both profiles to switch back and forth." = "Hold actions run on release. Assign Switch Profile in both profiles to switch back and forth.";
+"Close this editor to try your bindings. Hold actions require a release from the TV." = "Close this editor to try your bindings. Hold actions require a release from the TV.";
 
 "Done" = "Done";
 
@@ -376,3 +376,5 @@
 "Right Click" = "Right Click";
 
 "Remote profile: %@" = "Remote profile: %@";
+
+"No release received for %@. Try a Press binding." = "No release received for %@. Try a Press binding.";
